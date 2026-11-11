@@ -32,17 +32,88 @@ $result_d1 = mysqli_query($conn,$query_d1);
                     </div>
                 </div>
 
-                <!-- PILIHAN MODE PENCARIAN (KODE BARU / KODE LAMA) -->
-                <div class="mt-2">
-                    <span class="small font-weight-bold text-dark mr-2">Cari berdasarkan:</span>
-                    <div class="custom-control custom-radio custom-control-inline">
-                        <input type="radio" id="mode_baru" name="search_mode" value="baru" class="custom-control-input" checked>
-                        <label class="custom-control-label" for="mode_baru">Kode Baru (kode, nama, spesifikasi)</label>
+                <!-- PILIHAN KOLOM PENCARIAN -->
+                <div class="mt-3">
+                    <span class="small font-weight-bold text-dark d-block mb-2">
+                        <i class="fas fa-filter mr-1"></i>
+                        Cari berdasarkan kolom:
+                    </span>
+
+                    <div class="d-flex flex-wrap">
+
+                        <div class="custom-control custom-radio mr-3 mb-2">
+                            <input type="radio"
+                                id="mode_kode_lama"
+                                name="search_mode"
+                                value="kode_lama"
+                                class="custom-control-input">
+                            <label class="custom-control-label" for="mode_kode_lama">
+                                Kode Lama
+                            </label>
+                        </div>
+
+                        <div class="custom-control custom-radio mr-3 mb-2">
+                            <input type="radio"
+                                id="mode_nama_lama"
+                                name="search_mode"
+                                value="nama_lama"
+                                class="custom-control-input">
+                            <label class="custom-control-label" for="mode_nama_lama">
+                                Nama Lama
+                            </label>
+                        </div>
+
+                        <div class="custom-control custom-radio mr-3 mb-2">
+                            <input type="radio"
+                                id="mode_deskripsi_lama"
+                                name="search_mode"
+                                value="deskripsi_lama"
+                                class="custom-control-input">
+                            <label class="custom-control-label" for="mode_deskripsi_lama">
+                                Deskripsi Lama
+                            </label>
+                        </div>
+
+                        <div class="custom-control custom-radio mr-3 mb-2">
+                            <input type="radio"
+                                id="mode_kode_baru"
+                                name="search_mode"
+                                value="kode_baru"
+                                class="custom-control-input"
+                                checked>
+                            <label class="custom-control-label" for="mode_kode_baru">
+                                Kode Baru
+                            </label>
+                        </div>
+
+                        <div class="custom-control custom-radio mr-3 mb-2">
+                            <input type="radio"
+                                id="mode_nama_baru"
+                                name="search_mode"
+                                value="nama_baru"
+                                class="custom-control-input">
+                            <label class="custom-control-label" for="mode_nama_baru">
+                                Nama Baru
+                            </label>
+                        </div>
+
+                        <div class="custom-control custom-radio mr-3 mb-2">
+                            <input type="radio"
+                                id="mode_spesifikasi"
+                                name="search_mode"
+                                value="spesifikasi"
+                                class="custom-control-input">
+                            <label class="custom-control-label" for="mode_spesifikasi">
+                                Spesifikasi
+                            </label>
+                        </div>
+
                     </div>
-                    <div class="custom-control custom-radio custom-control-inline">
-                        <input type="radio" id="mode_lama" name="search_mode" value="lama" class="custom-control-input">
-                        <label class="custom-control-label" for="mode_lama">Kode Lama (kode, nama, deskripsi)</label>
-                    </div>
+
+                    <small class="form-text text-muted">
+                        Pilih satu kolom sebagai dasar pencarian. Hasil tetap menampilkan
+                        informasi barang baru.
+                    </small>
                 </div>
 
                 <small class="form-text text-muted">Pilih mode pencarian di atas. Tampilan hasil tetap menggunakan data baru.</small>
@@ -288,7 +359,8 @@ $(document).ready(function() {
     // 4. RESET FILTER
     $('#btn_reset').on('click', function() {
         $('#global_search').val('');
-        $('#mode_baru').prop('checked', true); // kembalikan ke Kode Baru
+        // $('#mode_baru').prop('checked', true); // kembalikan ke Kode Baru
+        $('#mode_kode_baru').prop('checked', true);
         $('#d1_id').val('').trigger('change');
         muatDataBarang();
     });

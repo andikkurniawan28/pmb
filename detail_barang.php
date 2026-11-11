@@ -155,8 +155,9 @@ if (!empty($clean_kode)) {
                     <table class="table table-hover table-striped mb-0">
                         <thead class="thead-light">
                             <tr>
-                                <th width="45%">Parameter Spesifikasi</th>
-                                <th width="15%" class="text-center">Kode</th>
+                                <th width="5%">Digit</th>
+                                <th width="45%">Spesifikasi</th>
+                                <th width="10%" class="text-center">Kode</th>
                                 <th width="40%">Nilai Spesifikasi</th>
                             </tr>
                         </thead>
@@ -174,6 +175,7 @@ if (!empty($clean_kode)) {
                                     $digit_nama = $barang["d{$i}_nama"] ?? null;
                             ?>
                                 <tr>
+                                    <td class="text-center"><?= $i; ?></td>
                                     <td class="font-weight-bold text-dark"><?= htmlspecialchars($param_name); ?></td>
                                     <td class="text-center">
                                         <?php if (!empty($digit_kode)) : ?>

@@ -99,6 +99,16 @@
             });
             // Hapus parameter URL agar saat refresh alert tidak muncul lagi
             window.history.replaceState({}, document.title, window.location.pathname);
+        } else if (status === 'error') {
+            Swal.fire({
+                icon: 'error',
+                title: 'Gagal!',
+                text: 'Terjadi kesalahan saat memproses data. Silakan coba lagi.',
+                confirmButtonText: 'Tutup'
+            });
+
+            // Hapus parameter URL agar alert tidak muncul lagi saat refresh
+            window.history.replaceState({}, document.title, window.location.pathname);
         }
     });
     </script>

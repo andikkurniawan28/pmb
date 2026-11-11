@@ -85,12 +85,35 @@ $(document).ready(function () {
     // 2. GENERATE KODE BARANG (+ pemicu checkAturanDigit)
     //    onDone (opsional): dipanggil setelah D6-D15 selesai diisi.
     // ------------------------------------------------------------------
+    /*
     function generateKodeBarangOnly(onDone) {
         var fullCode = buildKode();
         $('#kode_barang').val(fullCode);
 
         // Selama inisialisasi edit, jangan picu checkAturanDigit
         // kecuali dipanggil eksplisit dengan callback (Tahap 2).
+        if (isInitializing && typeof onDone !== 'function') {
+            return fullCode;
+        }
+
+        if (typeof checkAturanDigit === 'function') {
+            checkAturanDigit(fullCode, onDone);
+        } else if (typeof onDone === 'function') {
+            onDone();
+        }
+
+        return fullCode;
+    }
+    */
+
+    function generateKodeBarangOnly(onDone) {
+        var fullCode = buildKode();
+
+        // Selama inisialisasi edit, pertahankan kode dari database
+        if (!isInitializing) {
+            $('#kode_barang').val(fullCode);
+        }
+
         if (isInitializing && typeof onDone !== 'function') {
             return fullCode;
         }
@@ -229,6 +252,7 @@ $(document).ready(function () {
     // ------------------------------------------------------------------
     // 6. AUTO-SELECT SAAT EDIT
     // ------------------------------------------------------------------
+    /*
     async function initEditSequence() {
         console.log('Memulai Render Data Edit...', savedValues);
         isManualChange = false;
@@ -273,6 +297,45 @@ $(document).ready(function () {
                 });
             });
         } finally {
+            isInitializing = false;
+        }
+    }
+    */
+   async function initEditSequence() {
+        console.log('Memulai Render Data Edit...', savedValues);
+        isManualChange = false;
+
+        if (!savedValues.d1) {
+            console.warn('savedValues.d1 kosong/tidak terdeteksi dari PHP!');
+            return;
+        }
+
+        var kodeAwal = $('#kode_barang').val();   // kode dari database
+
+        isInitializing = true;
+        try {
+            // TAHAP 1: tidak berubah
+            $('#d1_id').val(savedValues.d1);
+            for (let i = 1; i <= 4; i++) {
+                let currentVal = $('#d' + i + '_id').val();
+                if (!currentVal) break;
+                await fetchAndSetLevel(i, currentVal, savedValues['d' + (i + 1)]);
+            }
+
+            // TAHAP 2
+            await new Promise(function (resolve) {
+                generateKodeBarangOnly(function () {
+                    for (let d = 6; d <= 15; d++) {
+                        if (savedValues['d' + d]) {
+                            $('#d' + d + '_id').val(savedValues['d' + d]);
+                        }
+                    }
+                    // BARIS $('#kode_barang').val(buildKode()) DIHAPUS
+                    resolve();
+                });
+            });
+        } finally {
+            $('#kode_barang').val(kodeAwal);   // jaga-jaga kalau ada yang menimpa
             isInitializing = false;
         }
     }

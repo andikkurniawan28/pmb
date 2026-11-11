@@ -7,7 +7,7 @@
                 <span class="input-group-text bg-primary text-white font-weight-bold"><i class="fas fa-barcode mr-1"></i> KODE</span>
             </div>
             <input type="text" class="form-control form-control-sm font-weight-bold text-success bg-light"
-                style="font-size: 1.1rem; letter-spacing: 3px;" name="kode_barang" id="kode_barang" readonly required>
+                style="font-size: 1.1rem; letter-spacing: 3px;" name="kode_barang" id="kode_barang" value="<?= $barang['kode_barang'] ?>" readonly required>
         </div>
     </div>
 

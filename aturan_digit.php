@@ -1,5 +1,11 @@
 <?php include('header.php'); ?>
 
+<style>
+    .aturan-digit-page {
+        zoom: 90%;
+    }
+</style>
+
 <?php 
     // Query untuk mengambil data aturan digit berurutan berdasarkan kode kategori
     $query = "SELECT * FROM aturan_digit ORDER BY kode_kategori ASC";
@@ -34,6 +40,7 @@
                             <th>D13</th>
                             <th>D14</th>
                             <th>D15</th>
+                            <th>Aksi</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -50,6 +57,23 @@
                                 <td><?= htmlspecialchars($row['param_d13'] ?? '-'); ?></td>
                                 <td><?= htmlspecialchars($row['param_d14'] ?? '-'); ?></td>
                                 <td><?= htmlspecialchars($row['param_d15'] ?? '-'); ?></td>
+                                <td>
+                                    <!-- Tombol Edit menggunakan id -->
+                                    <a href="edit_aturan_digit.php?id=<?= $row['id']; ?>" class="btn btn-warning btn-sm">
+                                        <i class="fas fa-edit"></i> Edit
+                                    </a>
+
+                                    <form action="hapus_aturan_digit.php" method="POST" class="d-inline" onsubmit="return confirm('Yakin ingin menghapus aturan digit ini?');">
+
+                                        <input type="hidden" name="id"
+                                            value="<?= (int)$row['id']; ?>">
+
+                                        <button type="submit" name="submit"
+                                                class="btn btn-danger btn-sm">
+                                            <i class="fas fa-trash mr-1"></i> Hapus
+                                        </button>
+                                    </form>
+                                </td>
                             </tr>
                         <?php endwhile; ?>
                     </tbody>
