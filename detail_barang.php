@@ -61,11 +61,18 @@ $clean_kode = mysqli_real_escape_string($conn, str_replace('.', '', $raw_kode));
 $aturan = null;
 if (!empty($clean_kode)) {
     // Pencocokan: SAMA PERSIS ATAU AWALAN (misal '31W' cocok dengan '31W00' atau '31W')
+    // $query_aturan = "SELECT * FROM aturan_digit 
+    //                  WHERE REPLACE(kode_kategori, '.', '') = '$clean_kode'
+    //                     OR REPLACE(kode_kategori, '.', '') LIKE '{$clean_kode}%'
+    //                     OR '$clean_kode' LIKE CONCAT(REPLACE(kode_kategori, '.', ''), '%')
+    //                  LIMIT 1";
     $query_aturan = "SELECT * FROM aturan_digit 
-                     WHERE REPLACE(kode_kategori, '.', '') = '$clean_kode'
-                        OR REPLACE(kode_kategori, '.', '') LIKE '{$clean_kode}%'
-                        OR '$clean_kode' LIKE CONCAT(REPLACE(kode_kategori, '.', ''), '%')
-                     LIMIT 1";
+                 WHERE REPLACE(kode_kategori, '.', '') = '$clean_kode'
+                    OR REPLACE(kode_kategori, '.', '') LIKE '{$clean_kode}%'
+                    OR '$clean_kode' LIKE CONCAT(REPLACE(kode_kategori, '.', ''), '%')
+                 ORDER BY (REPLACE(kode_kategori, '.', '') = '$clean_kode') DESC,
+                          CHAR_LENGTH(kode_kategori) DESC
+                 LIMIT 1";
     $res_aturan = mysqli_query($conn, $query_aturan);
     if ($res_aturan && mysqli_num_rows($res_aturan) > 0) {
         $aturan = mysqli_fetch_assoc($res_aturan);

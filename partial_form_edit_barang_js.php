@@ -8,8 +8,7 @@ $(document).ready(function () {
     var isManualChange = false;   // true setelah user mengubah dropdown sendiri
     var isInitializing = false;   // true selama proses auto-select data edit
 
-    // Lebar kode per level: D1-D5 = 1 digit, D6-D15 = 2 digit (total 25 digit)
-    // ASUMSI: sesuaikan jika struktur kode Anda berbeda.
+    // Lebar kode per level: D1-D5 = 1 digit, D6-D15 = 2 digit
     function kodeWidth(level) {
         return level <= 5 ? 1 : 2;
     }
@@ -19,7 +18,7 @@ $(document).ready(function () {
     }
 
     // ------------------------------------------------------------------
-    // 1. NILAI TERSIMPAN (D1-D15) DARI PHP
+    // 1. NILAI TERSIMPAN DARI PHP
     // ------------------------------------------------------------------
     const savedValues = {
         d1:  "<?= $barang['kelompok_utama_id'] ?? '' ?>",
@@ -38,6 +37,9 @@ $(document).ready(function () {
         d14: "<?= $barang['digit14_id'] ?? '' ?>",
         d15: "<?= $barang['digit15_id'] ?? '' ?>"
     };
+
+    // Nilai D6-D15 tersimpan lengkap (id, kode, nilai) dari edit_barang.php
+    const savedDigits = <?= json_encode(!empty($savedDigits) ? $savedDigits : new stdClass(), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
 
     // ------------------------------------------------------------------
     // HELPER
@@ -67,6 +69,18 @@ $(document).ready(function () {
         return $o;
     }
 
+    // Pasang nilai tersimpan D6-D15 lewat id. Opsi disuntikkan kalau belum ada,
+    // jadi tidak bergantung pada filter d5 di get_aturan_digit.php.
+    function ensureSelected(d) {
+        var s = savedDigits[d];
+        if (!s || !s.id || s.id == 0) return;
+        var $sel = $('#d' + d + '_id');
+        if ($sel.find('option[value="' + s.id + '"]').length === 0) {
+            $sel.append(makeOption(s.id, s.kode, s.nilai, s.kode + ' - ' + s.nilai));
+        }
+        $sel.val(s.id).prop('disabled', false);
+    }
+
     // Hanya MEMBACA dropdown -> string kode. Tidak ada side effect.
     function buildKode() {
         var fullCode = '';
@@ -83,29 +97,7 @@ $(document).ready(function () {
 
     // ------------------------------------------------------------------
     // 2. GENERATE KODE BARANG (+ pemicu checkAturanDigit)
-    //    onDone (opsional): dipanggil setelah D6-D15 selesai diisi.
     // ------------------------------------------------------------------
-    /*
-    function generateKodeBarangOnly(onDone) {
-        var fullCode = buildKode();
-        $('#kode_barang').val(fullCode);
-
-        // Selama inisialisasi edit, jangan picu checkAturanDigit
-        // kecuali dipanggil eksplisit dengan callback (Tahap 2).
-        if (isInitializing && typeof onDone !== 'function') {
-            return fullCode;
-        }
-
-        if (typeof checkAturanDigit === 'function') {
-            checkAturanDigit(fullCode, onDone);
-        } else if (typeof onDone === 'function') {
-            onDone();
-        }
-
-        return fullCode;
-    }
-    */
-
     function generateKodeBarangOnly(onDone) {
         var fullCode = buildKode();
 
@@ -130,6 +122,7 @@ $(document).ready(function () {
     // ------------------------------------------------------------------
     // 3. UPDATE NAMA & DESKRIPSI (hanya saat user mengubah manual)
     // ------------------------------------------------------------------
+    /*
     function updateNamaDanDeskripsi() {
         var namaBarangParts = [];
         var deskripsiParts = [];
@@ -142,8 +135,30 @@ $(document).ready(function () {
             }
         }
 
-        $('#nama_barang').val(namaBarangParts.join(' - '));
+        // $('#nama_barang').val(namaBarangParts.join(' - '));
         $('#deskripsi').val(deskripsiParts.join(', '));
+    }
+    */
+
+    function updateNamaDanDeskripsi() {
+        var namaBarangParts = [];
+        var deskripsiParts = [];
+
+        for (var i = 1; i <= 15; i++) {
+            var ket = $('#d' + i + '_id option:selected').attr('data-keterangan');
+            if (ket === undefined || ket === null || ket === '') continue;
+
+            if (i <= 5) {
+                namaBarangParts.push(ket);
+            } else {
+                // Label dari kolom "Spesifikasi", tanpa akhiran " (D6)" dst.
+                var label = $('#label_d' + i).text().replace(/\s*\(D\d+\)\s*$/, '').trim();
+                deskripsiParts.push(label + ' : ' + ket);
+            }
+        }
+
+        // $('#nama_barang').val(namaBarangParts.join(' - '));   // nonaktif
+        $('#deskripsi').val(deskripsiParts.join('; '));
     }
 
     function updateKodeBarang() {
@@ -165,7 +180,6 @@ $(document).ready(function () {
 
     // ------------------------------------------------------------------
     // 4. FETCH SATU LEVEL (hanya rantai D1 -> D5)
-    //    D6-D15 diisi oleh checkAturanDigit()
     // ------------------------------------------------------------------
     function fetchAndSetLevel(currentLevel, parentId, targetValue) {
         return new Promise(function (resolve) {
@@ -225,7 +239,7 @@ $(document).ready(function () {
     // 5. EVENT: USER MENGUBAH DROPDOWN
     // ------------------------------------------------------------------
     $('.select-level').change(function () {
-        if (isInitializing) return;   // abaikan event dari proses auto-select
+        if (isInitializing) return;
 
         isManualChange = true;
 
@@ -252,7 +266,6 @@ $(document).ready(function () {
     // ------------------------------------------------------------------
     // 6. AUTO-SELECT SAAT EDIT
     // ------------------------------------------------------------------
-    /*
     async function initEditSequence() {
         console.log('Memulai Render Data Edit...', savedValues);
         isManualChange = false;
@@ -262,59 +275,12 @@ $(document).ready(function () {
             return;
         }
 
-        isInitializing = true;
-        try {
-            // TAHAP 1: D1-D5 (berjenjang, wajib berurutan)
-            $('#d1_id').val(savedValues.d1);
-
-            for (let i = 1; i <= 4; i++) {
-                let currentVal = $('#d' + i + '_id').val();
-                if (!currentVal) break;
-                await fetchAndSetLevel(i, currentVal, savedValues['d' + (i + 1)]);
-            }
-
-            // TAHAP 2: D6-D15, tunggu checkAturanDigit selesai SEKALI saja
-            await new Promise(function (resolve) {
-                generateKodeBarangOnly(function () {
-                    for (let d = 6; d <= 15; d++) {
-                        if (savedValues['d' + d]) {
-                            $('#d' + d + '_id').val(savedValues['d' + d]);
-                        }
-                    }
-
-                    // DEBUG (hapus jika sudah beres)
-                    for (let d = 6; d <= 15; d++) {
-                        var $s = $('#d' + d + '_id');
-                        console.log('D' + d,
-                            'saved=', savedValues['d' + d],
-                            'opsi=', $s.children().length,
-                            'terpilih=', $s.val());
-                    }
-
-                    // Hanya set kode, JANGAN panggil checkAturanDigit lagi
-                    $('#kode_barang').val(buildKode());
-                    resolve();
-                });
-            });
-        } finally {
-            isInitializing = false;
-        }
-    }
-    */
-   async function initEditSequence() {
-        console.log('Memulai Render Data Edit...', savedValues);
-        isManualChange = false;
-
-        if (!savedValues.d1) {
-            console.warn('savedValues.d1 kosong/tidak terdeteksi dari PHP!');
-            return;
-        }
-
-        var kodeAwal = $('#kode_barang').val();   // kode dari database
+        var kodeAwal    = $('#kode_barang').val();               // kode dari database
+        var kunciAturan = (kodeAwal || '').substring(0, 5);      // contoh: "49400"
 
         isInitializing = true;
         try {
-            // TAHAP 1: tidak berubah
+            // TAHAP 1: D1-D5 (berjenjang, berhenti kalau ada level kosong)
             $('#d1_id').val(savedValues.d1);
             for (let i = 1; i <= 4; i++) {
                 let currentVal = $('#d' + i + '_id').val();
@@ -322,15 +288,12 @@ $(document).ready(function () {
                 await fetchAndSetLevel(i, currentVal, savedValues['d' + (i + 1)]);
             }
 
-            // TAHAP 2
+            // TAHAP 2: D6-D15, kunci dari kode_barang tersimpan (bukan dari dropdown)
             await new Promise(function (resolve) {
-                generateKodeBarangOnly(function () {
+                checkAturanDigit(kunciAturan, function () {
                     for (let d = 6; d <= 15; d++) {
-                        if (savedValues['d' + d]) {
-                            $('#d' + d + '_id').val(savedValues['d' + d]);
-                        }
+                        ensureSelected(d);
                     }
-                    // BARIS $('#kode_barang').val(buildKode()) DIHAPUS
                     resolve();
                 });
             });
@@ -340,7 +303,7 @@ $(document).ready(function () {
         }
     }
 
-    setTimeout(initEditSequence, 300);
+    initEditSequence();
 
     <?php include('partial_form_tambah_barang_js_ajaxSimpanOpsi.php'); ?>
 

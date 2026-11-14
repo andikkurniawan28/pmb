@@ -76,7 +76,7 @@
             </li>
 
             <li class="nav-item">
-                <a class="nav-link" href="barang.php">
+                <a class="nav-link" href="barang_test.php">
                     <i class="fas fa-fw fa-box"></i>
                     <span>Daftar Barang</span></a>
             </li>

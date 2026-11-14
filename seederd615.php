@@ -1,6 +1,6 @@
 <?php
 include('koneksi.php'); 
-
+/*
 // Data
 $digit615 = [
 	["7E100","01","100 KVA","01","380 V","00","","01","3 PHASE","00","","01","100 KVA","00","","00","","00","","01","SILENT"],
@@ -3836,3 +3836,4 @@ function processAndInsertDigitData($conn,$digit615)
 
 // Panggil function
 processAndInsertDigitData($conn, $digit615);
+*/

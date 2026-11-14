@@ -1,6 +1,8 @@
 <?php
 include('koneksi.php');
 
+/*
+
 // Data
 $kelompok_utama = [
     ["1", "PERLENGKAPAN UMUM/BHN BANGUNAN", ""],
@@ -2323,6 +2325,9 @@ $aturan_digit = [
     ["36C00","Valve Type / Function","Nominal Size","Pressure Class / Rating","Connection Type","Body Material","Trim / Seat Material","Actuation / Operator","Equipment / Application","BRAND","MODEL"],
     ["75500","Capacity","Working / Discharge Pressure","Compressor Type","Number of Stage","Cooling System","Driver / Motor Power","RPM","Air Receiver / Connection Size","BRAND","MODEL"],
     ["31W00","Joint / Linkage Type","Size / Dimensions","Material / Grade","Connection / End Type","Flexibility / Movement","Load / Rating","Equipment / Application","Standard","BRAND","MODEL"],
+    ["69200","Jenis Reagen","Komposisi Kimia","Konsentrasi","Bentuk Fisik","Grade Kemurnian","Isi/Kemasan","Metode Analisis","Standar Reagen","BRAND","MODEL"],
+    ["49400","Kapasitas Angkut","Daya Mesin","Jenis Mesin","Jenis Penggerak","Lebar Track","Dimensi Unit","Berat Operasi","Tipe Bak Angkut","BRAND","MODEL"],
+    ["13110","Kapasitas Volume","Material Plastik","Bentuk","Dimensi","Warna","Ketebalan","Jenis Pegangan","Penggunaan","BRAND","MODEL"],
 ];
 
 // Function
@@ -2841,3 +2846,5 @@ resetSubKategori($conn, $sub_kategori);
 resetTurunanSubKategori($conn, $turunan_sub_kategori);
 prosesAturanDigit($aturan_digit);
 resetAturanDigit($conn, $aturan_digit);
+
+*/

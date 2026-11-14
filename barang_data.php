@@ -5,12 +5,15 @@ require_once 'koneksi.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
-// Kolom yang boleh dipakai untuk ORDER BY (whitelist, urutan sesuai kolom DataTables)
+// Whitelist kolom untuk ORDER BY sesuai urutan kolom pada DataTables (0 s.d. 6)
 $kolomOrder = [
-    0 => 'kode_barang',
-    1 => 'nama_barang',
-    2 => 'deskripsi',
-    3 => 'catatan',
+    0 => 'kode_barang_lama',
+    1 => 'nama_barang_lama',
+    2 => 'deskripsi_barang_lama',
+    3 => 'kode_barang', // kode_barang_baru
+    4 => 'nama_barang', // nama_barang_baru
+    5 => 'deskripsi',   // spesifikasi
+    6 => 'catatan',
 ];
 
 $draw   = (int)($_POST['draw'] ?? 0);
@@ -27,16 +30,16 @@ $orderBy  = $kolomOrder[$orderCol] ?? 'kode_barang';
 $resTotal     = mysqli_query($conn, "SELECT COUNT(*) AS total FROM barang");
 $recordsTotal = (int)mysqli_fetch_assoc($resTotal)['total'];
 
-// Filter pencarian
+// Filter pencarian (menyesuaikan kolom-kolom yang ada di database)
 $where  = '';
 $params = [];
 $types  = '';
 
 if ($search !== '') {
-    $where = " WHERE kode_barang LIKE ? OR nama_barang LIKE ? OR deskripsi LIKE ? OR catatan LIKE ? ";
+    $where = " WHERE kode_barang_lama LIKE ? OR nama_barang_lama LIKE ? OR deskripsi_barang_lama LIKE ? OR kode_barang LIKE ? OR nama_barang LIKE ? OR deskripsi LIKE ? OR catatan LIKE ? ";
     $like  = '%' . $search . '%';
-    $params = [$like, $like, $like, $like];
-    $types  = 'ssss';
+    $params = [$like, $like, $like, $like, $like, $like, $like];
+    $types  = 'sssssss';
 }
 
 // Total setelah filter
@@ -50,14 +53,15 @@ if ($where !== '') {
     $recordsFiltered = $recordsTotal;
 }
 
-// Ambil data halaman ini
-$sql = "SELECT id, kode_barang, nama_barang, deskripsi, catatan
+// Ambil data halaman ini (pastikan kolom-kolom baru ikut di-SELECT dari tabel)
+$sql = "SELECT id, kode_barang_lama, nama_barang_lama, deskripsi_barang_lama, kode_barang, nama_barang, deskripsi, catatan 
         FROM barang" . $where . " ORDER BY {$orderBy} {$orderDir}";
 
 $dataParams = $params;
 $dataTypes  = $types;
 
-if ($length > 0) {               // length = -1 artinya "tampilkan semua"
+// JIKA length != -1, gunakan LIMIT. Jika -1 (Show All), abaikan LIMIT agar semua data ditarik.
+if ($length != -1) {
     $sql .= " LIMIT ?, ?";
     $dataParams[] = $start;
     $dataParams[] = $length;
@@ -76,11 +80,14 @@ while ($row = mysqli_fetch_assoc($result)) {
     $id = (int)$row['id'];
 
     $data[] = [
-        'kode_barang' => '<strong>' . htmlspecialchars($row['kode_barang'] ?? '') . '</strong>',
-        'nama_barang' => htmlspecialchars(mb_strimwidth($row['nama_barang'] ?? '', 0, 50, '...')),
-        'deskripsi'   => htmlspecialchars(mb_strimwidth($row['deskripsi'] ?? '', 0, 50, '...')),
-        'catatan'     => htmlspecialchars(mb_strimwidth($row['catatan'] ?? '', 0, 30, '...')),
-        'aksi'        => '
+        'kode_barang_lama'      => htmlspecialchars($row['kode_barang_lama'] ?? ''),
+        'nama_barang_lama'      => htmlspecialchars($row['nama_barang_lama'] ?? ''),
+        'deskripsi_barang_lama' => htmlspecialchars($row['deskripsi_barang_lama'] ?? ''),
+        'kode_barang_baru'      => '<strong>' . htmlspecialchars($row['kode_barang'] ?? '') . '</strong>',
+        'nama_barang_baru'      => htmlspecialchars($row['nama_barang'] ?? ''),
+        'spesifikasi'           => htmlspecialchars($row['deskripsi'] ?? ''),
+        'catatan'               => htmlspecialchars($row['catatan'] ?? ''),
+        'aksi'                  => '
             <a href="detail_barang.php?id=' . $id . '" class="btn btn-info btn-sm" title="Detail Barang" target="_blank">
                 <i class="fas fa-eye"></i> Detail
             </a>

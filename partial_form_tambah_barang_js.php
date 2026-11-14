@@ -1,11 +1,38 @@
 <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
 <script>
-$(document).ready(function() {
+$(document).ready(function () {
+
+    // ------------------------------------------------------------------
+    // STATE & HELPER (dipakai juga oleh checkAturanDigit dan ajaxSimpanOpsi)
+    // ------------------------------------------------------------------
+    var isInitializing = false;   // di halaman tambah selalu false; dibaca oleh checkAturanDigit
+
+    // Lebar kode per level: D1-D5 = 1 karakter, D6-D15 = 2 karakter
+    function kodeWidth(level) {
+        return level <= 5 ? 1 : 2;
+    }
+
+    function zeroKode(level) {
+        return '0'.repeat(kodeWidth(level));
+    }
+
+    // Buat <option> dengan aman (tanda kutip di keterangan tidak merusak HTML)
+    function makeOption(value, kode, keterangan, text, selected) {
+        var $o = $('<option>')
+            .val(value)
+            .attr('data-kode', kode)
+            .attr('data-keterangan', keterangan || '')
+            .text(text);
+        if (selected) $o.prop('selected', true);
+        return $o;
+    }
 
     // 1. Reset Sub-Dropdown ketika Parent Berubah
     function resetSubDropdowns(fromLevel) {
         for (var i = fromLevel; i <= 15; i++) {
-            $('#d' + i + '_id').html('<option value="">-- Pilih D' + i + ' --</option>').prop('disabled', true);
+            $('#d' + i + '_id')
+                .html('<option value="">-- Pilih D' + i + ' --</option>')
+                .prop('disabled', true);
         }
     }
 
@@ -18,95 +45,114 @@ $(document).ready(function() {
 
     <?php include('partial_form_tambah_barang_js_checkAturanDigit.php'); ?>
 
+    // ------------------------------------------------------------------
+    // 3. BENTUK KODE, NAMA, DAN SPESIFIKASI DARI DROPDOWN
+    // ------------------------------------------------------------------
     function updateKodeBarang() {
         var fullCode = '';
         var namaBarangParts = [];
         var deskripsiParts = [];
 
         for (var i = 1; i <= 15; i++) {
-            var selectedOption = $('#d' + i + '_id option:selected');
-            var selectedKode = selectedOption.data('kode');
-            var selectedKeterangan = selectedOption.data('keterangan');
-            
-            // 1. Olah Kode Barang (15 Digit)
-            if (selectedKode !== undefined && selectedKode !== '' && selectedKode !== null) {
-                fullCode += String(selectedKode);
-            } else {
-                fullCode += '00';
-            }
+            var $opt = $('#d' + i + '_id option:selected');
+            var kode = $opt.attr('data-kode');
+            var ket  = $opt.attr('data-keterangan');
 
-            // 2. Olah Keterangan
-            if (selectedKeterangan !== undefined && selectedKeterangan !== '' && selectedKeterangan !== null) {
-                if (i <= 5) {
-                    // Digit 1 - 5 masuk ke Nama Barang
-                    namaBarangParts.push(selectedKeterangan);
+            // Kode barang: D1-D5 = 1 karakter, D6-D15 = 2 karakter
+            fullCode += (kode !== undefined && kode !== null && kode !== '')
+                ? String(kode)
+                : zeroKode(i);
+
+            // Keterangan
+            if (ket === undefined || ket === null || ket === '') continue;
+
+            if (i <= 5) {
+                namaBarangParts.push(ket);
+            } else {
+                // Label dari aturan_digit, tanpa akhiran " (D6)"
+                var label = $('#label_d' + i).text().replace(/\s*\(D\d+\)\s*$/, '').trim();
+
+                // Aturan belum ditemukan (label masih "D6" / "Parameter D6"): tulis nilainya saja
+                if (/^(Parameter\s+)?D\d+$/i.test(label)) {
+                    deskripsiParts.push(ket);
                 } else {
-                    // Digit 6 - 15 masuk ke Deskripsi
-                    deskripsiParts.push(selectedKeterangan);
+                    deskripsiParts.push(label + ': ' + ket);
                 }
             }
         }
 
-        // Format masing-masing teks dengan separator yang ditentukan
-        var fullNamaBarang = namaBarangParts.join(' - ');
-        var fullDeskripsi = deskripsiParts.join(', ');
-
-        // Set nilai ke input/textarea masing-masing
         $('#kode_barang').val(fullCode);
-        $('#nama_barang').val(fullNamaBarang);
-        $('#deskripsi').val(fullDeskripsi);
+        $('#nama_barang').val(namaBarangParts.join(' - '));
+        $('#deskripsi').val(deskripsiParts.join('; '));
 
         checkAturanDigit(fullCode);
     }
 
-    // 5. Auto Fill Nol jika Turunan Kosong
+    // ------------------------------------------------------------------
+    // 4. AUTO FILL NOL jika level tidak punya turunan
+    // ------------------------------------------------------------------
     function autoFillZeroes(fromLevel) {
         for (var i = fromLevel; i <= 15; i++) {
             $('#d' + i + '_id')
-                .html('<option value="" data-kode="00" selected>00</option>')
+                .empty()
+                .append(makeOption('', zeroKode(i), '', zeroKode(i), true))
                 .prop('disabled', false);
         }
         updateKodeBarang();
     }
 
-    // 6. Event Dynamic Chaining Dropdown D1 s/d D15
+    // ------------------------------------------------------------------
+    // 5. EVENT CHANGE
+    //    D1 -> D5 : rantai AJAX ke get_options.php
+    //    D6 -> D15: diisi oleh checkAturanDigit(), tidak ikut rantai
+    // ------------------------------------------------------------------
     $('.select-level').change(function () {
-        var currentLevel = parseInt($(this).attr('data-level'));
-        var nextLevel = currentLevel + 1;
-        var selectedId = $(this).val();
+        var currentLevel = parseInt($(this).attr('data-level'), 10);
+        var nextLevel    = currentLevel + 1;
+        var selectedId   = $(this).val();
 
+        // D6-D15 berubah: cukup perbarui kode, nama, dan spesifikasi
+        if (currentLevel >= 6) {
+            updateKodeBarang();
+            return;
+        }
+
+        // D1-D5 berubah: kosongkan level di bawahnya, lalu bentuk ulang kode.
+        // (Kalau D5 berubah, updateKodeBarang memicu checkAturanDigit untuk D6-D15.)
         resetSubDropdowns(nextLevel);
         updateKodeBarang();
 
-        if (currentLevel < 15) {
-            if (selectedId && selectedId !== '00') {
-                $.ajax({
-                    url: 'get_options.php',
-                    type: 'POST',
-                    data: {
-                        level: 'd' + nextLevel,
-                        parent_id: selectedId
-                    },
-                    dataType: 'json',
-                    success: function (data) {
-                        if (data && data.length > 0) {
-                            var html = '<option value="">-- Pilih D' + nextLevel + ' --</option>';
-                            $.each(data, function (i, item) {
-                                // html += '<option value="' + item.id + '" data-kode="' + item.kode + '">' + item.kode + ' - ' + item.keterangan + '</option>';
-                                html += `<option value="${item.id}" data-kode="${item.kode}" data-keterangan="${item.keterangan}">${item.kode} - ${item.keterangan}</option>`;
-                            });
-                            $('#d' + nextLevel + '_id').html(html).prop('disabled', false);
-                        } else {
-                            autoFillZeroes(nextLevel);
-                        }
-                    },
-                    error: function (xhr) {
-                        console.error("Error get_options.php D" + nextLevel + ":", xhr.responseText);
+        // Rantai AJAX hanya untuk D1 -> D5
+        if (currentLevel < 5 && selectedId) {
+            $.ajax({
+                url: 'get_options.php',
+                type: 'POST',
+                data: {
+                    level: 'd' + nextLevel,
+                    parent_id: selectedId,
+                    digit_number: nextLevel
+                },
+                dataType: 'json',
+                success: function (data) {
+                    var $next = $('#d' + nextLevel + '_id');
+
+                    if (data && data.length > 0) {
+                        $next.empty().append($('<option>').val('').text('-- Pilih D' + nextLevel + ' --'));
+                        $.each(data, function (i, item) {
+                            $next.append(makeOption(
+                                item.id, item.kode, item.keterangan,
+                                item.kode + ' - ' + item.keterangan
+                            ));
+                        });
+                        $next.prop('disabled', false);
+                    } else {
+                        autoFillZeroes(nextLevel);
                     }
-                });
-            } else if (selectedId === '00') {
-                autoFillZeroes(nextLevel);
-            }
+                },
+                error: function (xhr) {
+                    console.error('Error get_options.php D' + nextLevel + ':', xhr.responseText);
+                }
+            });
         }
     });
 

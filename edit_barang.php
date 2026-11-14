@@ -13,7 +13,7 @@ $id_barang = mysqli_real_escape_string($conn, $_GET['id']);
 $query_barang  = "SELECT * FROM barang WHERE id = '$id_barang' LIMIT 1";
 $result_barang = mysqli_query($conn, $query_barang);
 
-if (mysqli_num_rows($result_barang) == 0) {
+if (!$result_barang || mysqli_num_rows($result_barang) == 0) {
     echo "<script>alert('Data barang tidak ditemukan!'); window.location='barang.php';</script>";
     exit();
 }
@@ -23,6 +23,39 @@ $barang = mysqli_fetch_assoc($result_barang);
 // 3. Query Pendukung Utama (D1)
 $query_d1  = "SELECT * FROM kelompok_utama ORDER BY kode ASC";
 $result_d1 = mysqli_query($conn, $query_d1);
+
+// 4. Kunci aturan = 5 digit pertama dari kode_barang yang TERSIMPAN
+//    (bukan dirakit dari dropdown, supaya tidak meleset kalau D3-D5 kosong)
+$kunci_aturan = substr(trim($barang['kode_barang'] ?? ''), 0, 5);
+$clean_kode   = mysqli_real_escape_string($conn, str_replace('.', '', $kunci_aturan));
+
+// 5. Aturan digit (logika sama dengan detail_barang.php, dengan ORDER BY)
+$aturan = null;
+if ($clean_kode !== '') {
+    $query_aturan = "SELECT * FROM aturan_digit
+                     WHERE REPLACE(kode_kategori, '.', '') = '$clean_kode'
+                        OR REPLACE(kode_kategori, '.', '') LIKE '{$clean_kode}%'
+                        OR '$clean_kode' LIKE CONCAT(REPLACE(kode_kategori, '.', ''), '%')
+                     ORDER BY (REPLACE(kode_kategori, '.', '') = '$clean_kode') DESC,
+                              CHAR_LENGTH(kode_kategori) DESC
+                     LIMIT 1";
+    $res_aturan = mysqli_query($conn, $query_aturan);
+    if ($res_aturan && mysqli_num_rows($res_aturan) > 0) {
+        $aturan = mysqli_fetch_assoc($res_aturan);
+    }
+}
+
+// 6. Nilai D6-D15 yang tersimpan, diambil lewat id (bukan lewat filter d5)
+$savedDigits = [];
+for ($i = 6; $i <= 15; $i++) {
+    $did = (int)($barang["digit{$i}_id"] ?? 0);
+    if ($did > 0) {
+        $r = mysqli_query($conn, "SELECT id, kode, nilai FROM digit{$i} WHERE id = $did LIMIT 1");
+        if ($r && ($row = mysqli_fetch_assoc($r))) {
+            $savedDigits[$i] = $row;
+        }
+    }
+}
 ?>
 
 <div class="container-fluid mb-4">
@@ -135,17 +168,33 @@ $result_d1 = mysqli_query($conn, $query_d1);
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    <?php for ($i = 6; $i <= 15; $i++): ?>
+                                    <?php for ($i = 6; $i <= 15; $i++):
+                                        $param = $aturan["param_d{$i}"] ?? '';
+                                        $aktif = trim($param) !== '';
+                                        $cur   = $savedDigits[$i] ?? null;
+                                        // Select dibuka kalau ada aturan ATAU ada nilai tersimpan,
+                                        // supaya nilai lama tetap ikut terkirim saat submit
+                                        $buka  = $aktif || $cur !== null;
+                                    ?>
                                         <tr>
                                             <td class="text-center align-middle"><?= $i; ?></td>
                                             <td class="align-middle">
-                                                <label for="d<?= $i; ?>_id" id="label_d<?= $i; ?>" class="small font-weight-bold text-secondary mb-0">
-                                                    Parameter D<?= $i; ?>
+                                                <label for="d<?= $i; ?>_id" id="label_d<?= $i; ?>"
+                                                       class="small font-weight-bold <?= $aktif ? 'text-primary' : 'text-secondary'; ?> mb-0">
+                                                    <?= $aktif ? htmlspecialchars($param) . ' (D' . $i . ')' : 'Parameter D' . $i; ?>
                                                 </label>
                                             </td>
                                             <td class="align-middle">
-                                                <select class="form-control form-control-sm select-level" data-level="<?= $i; ?>" id="d<?= $i; ?>_id" name="d<?= $i; ?>_id" disabled>
+                                                <select class="form-control form-control-sm select-level" data-level="<?= $i; ?>"
+                                                        id="d<?= $i; ?>_id" name="d<?= $i; ?>_id" <?= $buka ? '' : 'disabled'; ?>>
                                                     <option value="0" data-kode="0" data-keterangan="">-- D<?= $i; ?> --</option>
+                                                    <?php if ($cur !== null): ?>
+                                                        <option value="<?= (int)$cur['id']; ?>"
+                                                                data-kode="<?= htmlspecialchars($cur['kode'], ENT_QUOTES); ?>"
+                                                                data-keterangan="<?= htmlspecialchars($cur['nilai'] ?? '', ENT_QUOTES); ?>" selected>
+                                                            <?= htmlspecialchars($cur['kode'] . ' - ' . ($cur['nilai'] ?? '')); ?>
+                                                        </option>
+                                                    <?php endif; ?>
                                                 </select>
                                             </td>
                                             <td class="align-middle">
