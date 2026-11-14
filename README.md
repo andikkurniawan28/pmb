@@ -1,65 +1,166 @@
-# [Start Bootstrap - SB Admin 2](https://startbootstrap.com/theme/sb-admin-2/)
+# PMB – Sistem Pengelolaan Master Barang
 
-[SB Admin 2](https://startbootstrap.com/theme/sb-admin-2/) is an open source admin dashboard theme for [Bootstrap](https://getbootstrap.com/) created by [Start Bootstrap](https://startbootstrap.com/).
+Aplikasi berbasis PHP Native dan MySQL untuk pengelolaan data master barang, klasifikasi barang, spesifikasi, serta aturan penomoran barang.
 
-For the legacy Bootstrap 3 version of this theme, you can view the [last stable release](https://github.com/StartBootstrap/startbootstrap-sb-admin-2/releases/tag/v3.3.7%2B1) of SB Admin 2 for Bootstrap 3.
+## Teknologi
 
-## Preview
+- PHP Native
+- MySQL / MariaDB
+- Bootstrap 4 (SB Admin 2)
+- jQuery dan DataTables
+- PhpSpreadsheet (pengolahan file Excel)
 
-[![SB Admin 2 Preview](https://assets.startbootstrap.com/img/screenshots/themes/sb-admin-2.png)](https://startbootstrap.github.io/startbootstrap-sb-admin-2/)
+## Persyaratan Sistem
 
-**[Launch Live Preview](https://startbootstrap.github.io/startbootstrap-sb-admin-2/)**
+- Windows 10/11
+- XAMPP dengan PHP 8.2 atau lebih baru
+- Browser (Chrome, Edge, atau Firefox)
 
-## Status
+Ekstensi PHP yang diperlukan:
+- mysqli
+- mbstring
+- xml
+- zip
+- gd
+- fileinfo
 
-[![GitHub license](https://img.shields.io/badge/license-MIT-blue.svg)](https://raw.githubusercontent.com/StartBootstrap/startbootstrap-sb-admin-2/master/LICENSE)
-[![npm version](https://img.shields.io/npm/v/startbootstrap-sb-admin-2.svg)](https://www.npmjs.com/package/startbootstrap-sb-admin-2)
-[![Build Status](https://travis-ci.org/StartBootstrap/startbootstrap-sb-admin-2.svg?branch=master)](https://travis-ci.org/StartBootstrap/startbootstrap-sb-admin-2)
-[![dependencies Status](https://david-dm.org/StartBootstrap/startbootstrap-sb-admin-2/status.svg)](https://david-dm.org/StartBootstrap/startbootstrap-sb-admin-2)
-[![devDependencies Status](https://david-dm.org/StartBootstrap/startbootstrap-sb-admin-2/dev-status.svg)](https://david-dm.org/StartBootstrap/startbootstrap-sb-admin-2?type=dev)
+## Instalasi
 
-## Download and Installation
+### 1. Download Source Code
 
-To begin using this template, choose one of the following options to get started:
+1. Buka https://github.com/andikkurniawan28/pmb
+2. Klik tombol **Code**.
+3. Pilih **Download ZIP**.
+4. Ekstrak file ZIP.
 
-* [Download the latest release on Start Bootstrap](https://startbootstrap.com/theme/sb-admin-2/)
-* Install via npm: `npm i startbootstrap-sb-admin-2`
-* Clone the repo: `git clone https://github.com/StartBootstrap/startbootstrap-sb-admin-2.git`
-* [Fork, Clone, or Download on GitHub](https://github.com/StartBootstrap/startbootstrap-sb-admin-2)
+### 2. Memasang Aplikasi
 
-## Usage
+1. Buka folder instalasi XAMPP, biasanya `C:\xampp`.
+2. Masuk ke folder `htdocs`.
+3. Salin folder aplikasi PMB ke dalam folder tersebut.
+4. Pastikan nama folder aplikasi adalah `pmb`.
 
-After installation, run `npm install` and then run `npm start` which will open up a preview of the template in your default browser, watch for changes to core template files, and live reload the browser when changes are saved. You can view the `gulpfile.js` to see which tasks are included with the dev environment.
+Struktur direktori:
 
-### Gulp Tasks
+```text
+C:\xampp\htdocs\pmb\
+├── css\
+├── img\
+├── js\
+├── vendor\
+├── index.php
+├── koneksi.php
+├── composer.json
+└── ...
+```
 
-* `gulp` the default task that builds everything
-* `gulp watch` browserSync opens the project in your default browser and live reloads when changes are made
-* `gulp css` compiles SCSS files into CSS and minifies the compiled CSS
-* `gulp js` minifies the themes JS file
-* `gulp vendor` copies dependencies from node_modules to the vendor directory
+**Penting:** Folder `vendor` wajib disertakan karena berisi library PhpSpreadsheet yang digunakan aplikasi.
 
-You must have npm installed globally in order to use this build environment. This theme was built using node v11.6.0 and the Gulp CLI v2.0.1. If Gulp is not running properly after running `npm install`, you may need to update node and/or the Gulp CLI locally.
+### 3. Menjalankan XAMPP
 
-## Bugs and Issues
+1. Buka XAMPP Control Panel.
+2. Klik **Start** pada Apache.
+3. Klik **Start** pada MySQL.
+4. Pastikan keduanya berstatus Running.
 
-Have a bug or an issue with this template? [Open a new issue](https://github.com/StartBootstrap/startbootstrap-sb-admin-2/issues) here on GitHub or leave a comment on the [template overview page at Start Bootstrap](https://startbootstrap.com/theme/sb-admin-2/).
+### 4. Membuat Database
 
-## About
+1. Buka browser.
+2. Akses http://localhost/phpmyadmin
+3. Klik menu **New**.
+4. Buat database dengan nama:
 
-Start Bootstrap is an open source library of free Bootstrap templates and themes. All of the free templates and themes on Start Bootstrap are released under the MIT license, which means you can use them for any purpose, even for commercial projects.
+```sql
+master_barang_refactor
+```
 
-* <https://startbootstrap.com>
-* <https://twitter.com/SBootstrap>
+5. Pilih collation `utf8mb4_general_ci` jika tersedia.
+6. Klik **Create**.
 
-Start Bootstrap was created by and is maintained by **[David Miller](https://davidmiller.io/)**.
+### 5. Import Database
 
-* <https://davidmiller.io>
-* <https://twitter.com/davidmillerhere>
-* <https://github.com/davidtmiller>
+File database SQL diberikan secara terpisah oleh developer.
 
-Start Bootstrap is based on the [Bootstrap](https://getbootstrap.com/) framework created by [Mark Otto](https://twitter.com/mdo) and [Jacob Thorton](https://twitter.com/fat).
+1. Pilih database `master_barang_refactor` pada phpMyAdmin.
+2. Klik tab **Import**.
+3. Klik **Choose File**.
+4. Pilih file database `.sql` yang diberikan developer.
+5. Pastikan format file adalah SQL.
+6. Klik **Import** atau **Go**.
+7. Tunggu hingga muncul notifikasi bahwa import berhasil.
 
-## Copyright and License
+Setelah berhasil, tabel-tabel database akan muncul pada panel sebelah kiri.
 
-Copyright 2013-2021 Start Bootstrap LLC. Code released under the [MIT](https://github.com/StartBootstrap/startbootstrap-resume/blob/master/LICENSE) license.
+### 6. Konfigurasi Koneksi Database
+
+Buka file `koneksi.php` menggunakan text editor.
+
+Pastikan konfigurasi database sesuai:
+
+```php
+<?php
+date_default_timezone_set('Asia/Jakarta');
+
+$host     = "localhost";
+$username = "root";
+$password = "";
+$database = "master_barang_refactor";
+
+$conn = mysqli_connect($host, $username, $password, $database);
+
+if (!$conn) {
+    die("Koneksi database gagal: " . mysqli_connect_error());
+}
+?>
+```
+
+Jika menggunakan konfigurasi XAMPP standar, pengaturan tersebut sudah sesuai.
+
+Apabila MySQL menggunakan username atau password berbeda, sesuaikan konfigurasi di atas.
+
+### 7. Menjalankan Aplikasi
+
+Buka browser dan akses:
+
+http://localhost/pmb/
+
+Aplikasi PMB siap digunakan apabila koneksi database berhasil dan halaman aplikasi dapat ditampilkan.
+
+---
+
+## Informasi Composer
+
+Aplikasi menggunakan satu library PHP dari Composer, yaitu:
+
+`phpoffice/phpspreadsheet`
+
+Library tersebut sudah disertakan dalam folder `vendor` pada repository.
+
+**Pengguna tidak perlu menginstal Composer maupun menjalankan perintah composer install.**
+
+Composer hanya diperlukan oleh developer apabila ingin memperbarui atau mengelola dependensi aplikasi.
+
+## Troubleshooting
+
+| Kendala | Solusi |
+|---|---|
+| Apache tidak berjalan | Periksa konflik port 80 atau 443 |
+| MySQL tidak berjalan | Periksa konflik port 3306 |
+| Koneksi database gagal | Periksa konfigurasi koneksi.php |
+| Unknown database | Pastikan database sudah dibuat dengan nama yang benar |
+| Class PhpSpreadsheet not found | Pastikan folder vendor tersedia dan lengkap |
+| Error saat import SQL | Periksa file SQL dan ukuran file yang diimpor |
+| Error PHP | Pastikan versi PHP dan ekstensi yang diperlukan sudah sesuai |
+
+## Catatan
+
+- Database SQL didistribusikan secara terpisah oleh developer.
+- Jangan menghapus folder `vendor`.
+- Jangan mengubah nama database tanpa menyesuaikan `koneksi.php`.
+- Lakukan backup database secara berkala.
+
+---
+
+**Repository:** https://github.com/andikkurniawan28/pmb
+
+**Developer:** Andik Kurniawan
