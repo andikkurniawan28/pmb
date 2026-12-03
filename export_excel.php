@@ -9,16 +9,19 @@ use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 
-// Ambil parameter filter dari GET (default '00' jika kosong)
-$kode_filter = isset($_GET['kode_filter']) ? trim($_GET['kode_filter']) : '00';
+// Filter kode lama: teks maksimal 4 karakter (prefix). Kosong = semua data.
+$kode_filter = isset($_GET['kode_filter']) ? trim($_GET['kode_filter']) : '';
+$kode_filter = substr($kode_filter, 0, 4);
 
 $where = "";
 $params = [];
 $types = "";
 
-if ($kode_filter !== '00' && $kode_filter !== '') {
+if ($kode_filter !== '') {
+    // Escape karakter khusus LIKE (\ % _) supaya diperlakukan sebagai teks biasa
+    $like = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $kode_filter);
     $where = " WHERE kode_barang_lama LIKE ? ";
-    $params = [$kode_filter . '%'];
+    $params = [$like . '%'];
     $types = "s";
 }
 
@@ -26,6 +29,9 @@ $sql = "SELECT kode_barang_lama, nama_barang_lama, deskripsi_barang_lama, kode_b
         FROM barang" . $where . " ORDER BY kode_barang_lama ASC";
 
 $stmt = mysqli_prepare($conn, $sql);
+if (!$stmt) {
+    die('Query gagal: ' . htmlspecialchars(mysqli_error($conn)));
+}
 if (!empty($params)) {
     mysqli_stmt_bind_param($stmt, $types, ...$params);
 }
@@ -93,7 +99,9 @@ foreach (range('A', 'F') as $col) {
     $sheet->getColumnDimension($col)->setAutoSize(true);
 }
 
-$filename = "KODE_BARANG-" . $kode_filter . ".xlsx";
+// Nama file: KODE_BARANG-(kode yang diketik) atau KODE_BARANG-SEMUA
+$nama_aman = preg_replace('/[^A-Za-z0-9_-]/', '', $kode_filter);
+$filename = "KODE_BARANG-" . ($nama_aman !== '' ? $nama_aman : 'SEMUA') . ".xlsx";
 
 // Header HTTP untuk download file .xlsx resmi
 header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');

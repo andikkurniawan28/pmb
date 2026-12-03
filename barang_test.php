@@ -5,25 +5,21 @@
 
     <div class="d-sm-flex align-items-center justify-content-between mb-4">
         <a href="tambah_barang.php" class="btn btn-primary"><i class="fas fa-plus"></i> Tambah Barang</a>
-        
-        <!-- Form / Tombol Filter Export Excel -->
+
+        <!-- Filter Kode Lama (4 karakter) untuk Export Excel & Cetak -->
         <form action="export_excel.php" method="GET" target="_blank" class="form-inline">
             <div class="input-group">
-                <select name="kode_filter" class="form-control form-control-sm" required>
-                    <option value="" disabled selected>-- Pilih 2 Digit Kode Lama --</option>
-                    <option value="00">00 - Semua Data</option>
-                    <option value="30">30</option>
-                    <option value="31">31</option>
-                    <option value="32">32</option>
-                    <option value="33">33</option>
-                    <option value="34">34</option>
-                    <option value="35">35</option>
-                    <option value="36">36</option>
-                    <option value="37">37</option>
-                </select>
+                <input type="text" name="kode_filter" class="form-control form-control-sm"
+                       maxlength="4" autocomplete="off" style="max-width: 190px;"
+                       placeholder="Kode Lama (4 digit)" title="Kosongkan untuk semua data">
                 <div class="input-group-append">
+                    <!-- Tombol 1: Export Excel (memakai action form) -->
                     <button type="submit" class="btn btn-success btn-sm">
                         <i class="fas fa-file-excel"></i> Export Excel
+                    </button>
+                    <!-- Tombol 2: Cetak (action berbeda, form yang sama) -->
+                    <button type="submit" formaction="cetak_barang.php" class="btn btn-info btn-sm">
+                        <i class="fas fa-print"></i> Cetak
                     </button>
                 </div>
             </div>
@@ -65,7 +61,7 @@ $(document).ready(function () {
         processing: true,
         serverSide: true,
         ajax: {
-            url: 'barang_data.php',
+            url: 'barang_data_test.php',
             type: 'POST'
         },
         order: [[0, 'asc']],
