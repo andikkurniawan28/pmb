@@ -5,8 +5,8 @@ include('koneksi.php');
 function format_d5($value) {
     $value = trim($value);
     if ($value === '') return '';   // D5 kosong tetap kosong (opsional di form)
-    $value = substr($value, 0, 5);
-    return str_pad($value, 5, '0', STR_PAD_RIGHT);
+    $value = substr($value, 0, 6);
+    return str_pad($value, 6, '0', STR_PAD_RIGHT);
 }
 
 // 1. Tentukan digit aktif dari URL, batasi hanya angka 6 sampai 15

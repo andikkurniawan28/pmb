@@ -7,8 +7,15 @@ include('koneksi.php');
 
 $digit_level = isset($_POST['digit_level']) ? (int)$_POST['digit_level'] : 0;
 $nilai       = isset($_POST['nilai']) ? trim($_POST['nilai']) : '';
-$d5_kode     = isset($_POST['d5']) ? trim($_POST['d5']) : '';
-$d5_kode     = rtrim($d5_kode, '0');
+$d5_kode = isset($_POST['d5']) ? trim($_POST['d5']) : '';
+
+if ($d5_kode !== '') {
+    if (strlen($d5_kode) < 6) {
+        $d5_kode = str_pad($d5_kode, 6, '0', STR_PAD_RIGHT);
+    } elseif (strlen($d5_kode) > 6) {
+        $d5_kode = substr($d5_kode, 0, 6);
+    }
+}
 
 // Validasi Input
 if ($digit_level < 6 || $digit_level > 15 || empty($nilai) || empty($d5_kode)) {

@@ -8,7 +8,13 @@ $(document).ready(function () {
     var isInitializing = false;   // di halaman tambah selalu false; dibaca oleh checkAturanDigit
 
     // Lebar kode per level: D1-D5 = 1 karakter, D6-D15 = 2 karakter
+    // function kodeWidth(level) {
+    //     return level <= 5 ? 1 : 2;
+    // }
+
+    // Lebar kode per level: D1 = 2 karakter, D2-D5 = 1 karakter, D6-D15 = 2 karakter
     function kodeWidth(level) {
+        if (level === 1) return 2;
         return level <= 5 ? 1 : 2;
     }
 
@@ -59,9 +65,8 @@ $(document).ready(function () {
             var ket  = $opt.attr('data-keterangan');
 
             // Kode barang: D1-D5 = 1 karakter, D6-D15 = 2 karakter
-            fullCode += (kode !== undefined && kode !== null && kode !== '')
-                ? String(kode)
-                : zeroKode(i);
+            var cleanKode = (kode !== undefined && kode !== null) ? String(kode).trim() : '';
+            fullCode += cleanKode !== '' ? cleanKode : zeroKode(i);
 
             // Keterangan
             if (ket === undefined || ket === null || ket === '') continue;

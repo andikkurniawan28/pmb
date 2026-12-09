@@ -26,7 +26,7 @@ $result_d1 = mysqli_query($conn, $query_d1);
 
 // 4. Kunci aturan = 5 digit pertama dari kode_barang yang TERSIMPAN
 //    (bukan dirakit dari dropdown, supaya tidak meleset kalau D3-D5 kosong)
-$kunci_aturan = substr(trim($barang['kode_barang'] ?? ''), 0, 5);
+$kunci_aturan = substr(trim($barang['kode_barang'] ?? ''), 0, 6); // Ambil 6 karakter pertama (D1-D5)
 $clean_kode   = mysqli_real_escape_string($conn, str_replace('.', '', $kunci_aturan));
 
 // 5. Aturan digit (logika sama dengan detail_barang.php, dengan ORDER BY)
@@ -299,7 +299,7 @@ for ($i = 6; $i <= 15; $i++) {
                     <button type="submit" name="update" class="btn btn-primary px-3 mr-1">
                         <i class="fas fa-save mr-1"></i> Update Barang
                     </button>
-                    <a href="barang.php" class="btn btn-secondary px-3">Batal</a>
+                    <a href="barang_test.php" class="btn btn-secondary px-3">Batal</a>
                 </div>
 
             </div>

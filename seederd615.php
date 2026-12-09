@@ -1,6 +1,6 @@
 <?php
 include('koneksi.php'); 
-/*
+
 // Data
 $digit615 = [
 	["7E100","01","100 KVA","01","380 V","00","","01","3 PHASE","00","","01","100 KVA","00","","00","","00","","01","SILENT"],
@@ -3759,38 +3759,152 @@ $digit615 = [
 	["48C00","01","MASTER CYLINDER REPAIR KIT","00","","00","","00","","00","","00","","00","","00","","00","","00",""],
 ];
 
-// Function
-function processAndInsertDigitData($conn,$digit615)
+// // Function
+// function processAndInsertDigitData($conn,$digit615)
+// {
+//     try {
+//         $insertData = [];
+// 		$tracker    = []; // Array untuk mencatat kombinasi unik (kode + d5 + nilai)
+
+//         // 1. Iterasi setiap baris array
+//         foreach ($digit615 as$row) {
+//             // Processing d5: Hilangkan '-' lalu hilangkan '0' di paling akhir
+//             $d5 = str_replace('-', '',$row[0]);
+//             $d5 = rtrim($d5, '0');
+
+//             // Iterasi pasangan (kode, nilai) dari d6 (index 1) sampai d15 (index 19)
+//             $digitNum = 6;
+//             for ($i = 1; $i < count($row); $i += 2) {$kode  = isset($row[$i]) ? trim($row[$i]) : "";
+//                 $nilai = isset($row[$i + 1]) ? trim($row[$i + 1]) : "";
+
+//                 // Syarat: kode != '00' DAN nilai != ''
+//                 if ($kode !== '00' &&$nilai !== '') {
+//                     $tableName = "digit" . $digitNum;
+
+//                     // Buat identifier unik untuk kombinasi (kode + d5 + nilai) per tabel
+//                     $uniqueKey =$kode . '|' . $d5 . '\vert{}' .$nilai;
+
+//                     // Cek apakah kombinasi ini sudah pernah dimasukkan sebelumnya ke tabel ini
+//                     if (!isset($tracker[$tableName][$uniqueKey])) {
+//                         // Tandai kombinasi ini sudah dimasukkan
+//                         $tracker[$tableName][$uniqueKey] = true;
+
+//                         $kodeEscaped  = mysqli_real_escape_string($conn,$kode);
+//                         $d5Escaped    = mysqli_real_escape_string($conn, $d5);$nilaiEscaped = mysqli_real_escape_string($conn,$nilai);
+
+//                         $insertData[$tableName][] = "('$kodeEscaped', '$d5Escaped', '$nilaiEscaped')";
+//                     }
+//                 }
+
+//                 $digitNum++;
+//             }
+//         }
+
+//         // 2. Matikan Foreign Key Check
+//         mysqli_query($conn, "SET FOREIGN_KEY_CHECKS = 0;");
+
+//         // 3. Eksekusi TRUNCATE & Multi-Insert untuk setiap tabel yang memiliki data
+//         foreach ($insertData as $tableName =>$values) {
+//             // Truncate tabel terkait
+//             $truncateQuery = "TRUNCATE TABLE `$tableName`";
+//             if (!mysqli_query($conn,$truncateQuery)) {
+//                 throw new Exception("Gagal TRUNCATE tabel $tableName: " . mysqli_error($conn));
+//             }
+
+//             // Multi-Insert
+//             if (!empty($values)) {$insertQuery = "INSERT INTO `$tableName` (kode, d5, nilai) VALUES " . implode(', ', $values);
+                
+//                 if (!mysqli_query($conn,$insertQuery)) {
+//                     throw new Exception("Gagal insert ke $tableName: " . mysqli_error($conn));
+//                 }
+                
+//                 echo "<b>Berhasil!</b> Tabel <code>$tableName</code> diisi ulang dengan " . count($values) . " data unik.<br>";
+//             }
+//         }
+
+//         // Aktifkan kembali Foreign Key Check
+//         mysqli_query($conn, "SET FOREIGN_KEY_CHECKS = 1;");
+//         return true;
+
+//     } catch (Exception $e) {
+//         // Memastikan FK Check selalu diaktifkan kembali jika terjadi error
+//         mysqli_query($conn, "SET FOREIGN_KEY_CHECKS = 1;");
+//         echo "<b>Error:</b> " . $e->getMessage();
+//         return false;
+//     }
+// }
+
+// // Panggil function
+// processAndInsertDigitData($conn, $digit615);
+
+function processAndInsertDigitData($conn, $digit615)
 {
     try {
-        $insertData = [];
-		$tracker    = []; // Array untuk mencatat kombinasi unik (kode + d5 + nilai)
+        // 1. Ambil mapping kode kelompok_utama (1 => '30', 2 => '31', dst. + fallback karakter awal)
+        $map_by_id   = [];
+        $map_by_kode = [];
 
-        // 1. Iterasi setiap baris array
-        foreach ($digit615 as$row) {
-            // Processing d5: Hilangkan '-' lalu hilangkan '0' di paling akhir
-            $d5 = str_replace('-', '',$row[0]);
-            $d5 = rtrim($d5, '0');
+        $res = mysqli_query($conn, "SELECT id, kode FROM kelompok_utama ORDER BY id ASC");
+        if ($res) {
+            $urutan = 1;
+            while ($row = mysqli_fetch_assoc($res)) {
+                $kode_bersih = trim(preg_replace('/[\s\x{00A0}]+/u', '', (string) $row['kode']));
+                if ($kode_bersih === '') {
+                    continue;
+                }
+
+                $id_utama = (int) $row['id'];
+                $map_by_id[$id_utama] = $kode_bersih;
+                if (!isset($map_by_id[$urutan])) {
+                    $map_by_id[$urutan] = $kode_bersih;
+                }
+
+                $awalan = substr($kode_bersih, 0, 1);
+                if (!isset($map_by_kode[$awalan])) {
+                    $map_by_kode[$awalan] = $kode_bersih;
+                }
+                $urutan++;
+            }
+        }
+
+        $insertData = [];
+        $tracker    = []; // Mencatat kombinasi unik (kode + d5 + nilai) per tabel
+
+        // 2. Iterasi setiap baris array
+        foreach ($digit615 as $row) {
+            if (!isset($row[0]) || trim((string) $row[0]) === '') {
+                continue;
+            }
+
+            // Processing d5: buang '-', ganti karakter/digit pertama sesuai kelompok_utama, lalu rtrim '0'
+            $d5_raw     = str_replace('-', '', trim((string) $row[0]));
+            $char_awal  = substr($d5_raw, 0, 1);
+            $num_awal   = (int) $char_awal;
+
+            if ($num_awal > 0 && isset($map_by_id[$num_awal])) {
+                $d5_raw = substr_replace($d5_raw, $map_by_id[$num_awal], 0, 1);
+            } elseif (isset($map_by_kode[$char_awal])) {
+                $d5_raw = substr_replace($d5_raw, $map_by_kode[$char_awal], 0, 1);
+            }
+
+            $d5 = rtrim($d5_raw, '0');
 
             // Iterasi pasangan (kode, nilai) dari d6 (index 1) sampai d15 (index 19)
             $digitNum = 6;
-            for ($i = 1; $i < count($row); $i += 2) {$kode  = isset($row[$i]) ? trim($row[$i]) : "";
-                $nilai = isset($row[$i + 1]) ? trim($row[$i + 1]) : "";
+            for ($i = 1; $i < count($row) && $digitNum <= 15; $i += 2) {
+                $kode  = isset($row[$i]) ? trim((string) $row[$i]) : "";
+                $nilai = isset($row[$i + 1]) ? trim((string) $row[$i + 1]) : "";
 
-                // Syarat: kode != '00' DAN nilai != ''
-                if ($kode !== '00' &&$nilai !== '') {
+                if ($kode !== '00' && $nilai !== '') {
                     $tableName = "digit" . $digitNum;
+                    $uniqueKey = $kode . '|' . $d5 . '|' . $nilai;
 
-                    // Buat identifier unik untuk kombinasi (kode + d5 + nilai) per tabel
-                    $uniqueKey =$kode . '|' . $d5 . '\vert{}' .$nilai;
-
-                    // Cek apakah kombinasi ini sudah pernah dimasukkan sebelumnya ke tabel ini
                     if (!isset($tracker[$tableName][$uniqueKey])) {
-                        // Tandai kombinasi ini sudah dimasukkan
                         $tracker[$tableName][$uniqueKey] = true;
 
-                        $kodeEscaped  = mysqli_real_escape_string($conn,$kode);
-                        $d5Escaped    = mysqli_real_escape_string($conn, $d5);$nilaiEscaped = mysqli_real_escape_string($conn,$nilai);
+                        $kodeEscaped  = mysqli_real_escape_string($conn, $kode);
+                        $d5Escaped    = mysqli_real_escape_string($conn, $d5);
+                        $nilaiEscaped = mysqli_real_escape_string($conn, $nilai);
 
                         $insertData[$tableName][] = "('$kodeEscaped', '$d5Escaped', '$nilaiEscaped')";
                     }
@@ -3800,34 +3914,31 @@ function processAndInsertDigitData($conn,$digit615)
             }
         }
 
-        // 2. Matikan Foreign Key Check
+        // 3. Matikan Foreign Key Check, Truncate & Multi-Insert per tabel
         mysqli_query($conn, "SET FOREIGN_KEY_CHECKS = 0;");
 
-        // 3. Eksekusi TRUNCATE & Multi-Insert untuk setiap tabel yang memiliki data
-        foreach ($insertData as $tableName =>$values) {
-            // Truncate tabel terkait
+        foreach ($insertData as $tableName => $values) {
             $truncateQuery = "TRUNCATE TABLE `$tableName`";
-            if (!mysqli_query($conn,$truncateQuery)) {
+            if (!mysqli_query($conn, $truncateQuery)) {
+                mysqli_query($conn, "SET FOREIGN_KEY_CHECKS = 1;");
                 throw new Exception("Gagal TRUNCATE tabel $tableName: " . mysqli_error($conn));
             }
 
-            // Multi-Insert
-            if (!empty($values)) {$insertQuery = "INSERT INTO `$tableName` (kode, d5, nilai) VALUES " . implode(', ', $values);
-                
-                if (!mysqli_query($conn,$insertQuery)) {
+            if (!empty($values)) {
+                $insertQuery = "INSERT INTO `$tableName` (kode, d5, nilai) VALUES " . implode(', ', $values);
+
+                if (!mysqli_query($conn, $insertQuery)) {
+                    mysqli_query($conn, "SET FOREIGN_KEY_CHECKS = 1;");
                     throw new Exception("Gagal insert ke $tableName: " . mysqli_error($conn));
                 }
-                
+
                 echo "<b>Berhasil!</b> Tabel <code>$tableName</code> diisi ulang dengan " . count($values) . " data unik.<br>";
             }
         }
 
-        // Aktifkan kembali Foreign Key Check
         mysqli_query($conn, "SET FOREIGN_KEY_CHECKS = 1;");
         return true;
-
     } catch (Exception $e) {
-        // Memastikan FK Check selalu diaktifkan kembali jika terjadi error
         mysqli_query($conn, "SET FOREIGN_KEY_CHECKS = 1;");
         echo "<b>Error:</b> " . $e->getMessage();
         return false;
@@ -3836,4 +3947,3 @@ function processAndInsertDigitData($conn,$digit615)
 
 // Panggil function
 processAndInsertDigitData($conn, $digit615);
-*/

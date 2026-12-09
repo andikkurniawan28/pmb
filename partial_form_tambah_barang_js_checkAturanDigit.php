@@ -11,7 +11,7 @@ var checkSeq = 0;
 // onDone (opsional): dipanggil SETELAH dropdown selesai diisi
 // (ketemu aturan, tidak ketemu, error, maupun respons basi).
 function checkAturanDigit(kodeBarang, onDone) {
-    var prefix5Digit = kodeBarang.substring(0, 5);
+    var prefix5Digit = kodeBarang.substring(0, 6);
     var mySeq = ++checkSeq;
 
     function finish() {

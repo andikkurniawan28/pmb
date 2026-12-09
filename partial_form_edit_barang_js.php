@@ -9,7 +9,12 @@ $(document).ready(function () {
     var isInitializing = false;   // true selama proses auto-select data edit
 
     // Lebar kode per level: D1-D5 = 1 digit, D6-D15 = 2 digit
+    // function kodeWidth(level) {
+    //     return level <= 5 ? 1 : 2;
+    // }
+
     function kodeWidth(level) {
+        if (level === 1) return 2;
         return level <= 5 ? 1 : 2;
     }
 
@@ -276,7 +281,7 @@ $(document).ready(function () {
         }
 
         var kodeAwal    = $('#kode_barang').val();               // kode dari database
-        var kunciAturan = (kodeAwal || '').substring(0, 5);      // contoh: "49400"
+        var kunciAturan = (kodeAwal || '').substring(0, 6);      // contoh: "49400"
 
         isInitializing = true;
         try {

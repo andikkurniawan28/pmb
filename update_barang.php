@@ -19,7 +19,7 @@ $nama_barang             = trim($_POST['nama_barang'] ?? '');
 $deskripsi               = trim($_POST['deskripsi'] ?? '');
 $satuan                  = trim($_POST['satuan'] ?? '');
 $catatan                 = trim($_POST['catatan'] ?? '');
-$kode_5_digit            = substr($kode_barang, 0, 5); // Ambil 5 digit pertama
+$kode_5_digit            = substr($kode_barang, 0, 6); // Ambil 5 digit pertama
 
 $kelompok_utama_id       = cleanInput($_POST['kelompok_utama_id'] ?? $_POST['d1_id'] ?? null);
 $sub_kelompok_utama_id   = cleanInput($_POST['sub_kelompok_utama_id'] ?? $_POST['d2_id'] ?? null);

@@ -1,17 +1,15 @@
 <?php
 include('koneksi.php');
 
-/*
-
 // Data
 $kelompok_utama = [
-    ["1", "PERLENGKAPAN UMUM/BHN BANGUNAN", ""],
-    ["2", "ALAT LISTRIK", ""],
-    ["3", "SUKU CADANG & PERLENGKAPAN MESIN", ""],
-    ["4", "KEND. BERMOTOR (UMUM)", ""],
-    ["5", "ALAT PERTANIAN", ""],
-    ["6", "BAHAN OPERASI", ""],
-    ["7", "MESIN PABRIK", ""],
+    ["30", "PERLENGKAPAN UMUM/BHN BANGUNAN", ""],
+    ["31", "ALAT LISTRIK", ""],
+    ["32", "SUKU CADANG & PERLENGKAPAN MESIN", ""],
+    ["33", "KEND. BERMOTOR (UMUM)", ""],
+    ["34", "ALAT PERTANIAN", ""],
+    ["35", "BAHAN OPERASI", ""],
+    ["36", "MESIN PABRIK", ""],
 ];
 
 $sub_kelompok_utama = [
@@ -1334,6 +1332,7 @@ $turunan_sub_kategori = [
     ["2","3","8","2","3","ELECTRICAL CONNECTOR — TYPE UNSPECIFIED", null ],
 ];
 
+// Ini masih pakai aturan digit lama, dimana nanti diubah saat function running di prosesAturanDigit()
 $aturan_digit = [
     ["11111","Jenis cat","Warna","Kemasan","Basis bahan","Daya sebar","Finishing","Area aplikasi","Standard / spesifikasi","BRAND","MODEL"],
     ["11112","Jenis cat","Warna","Kemasan","Basis bahan","Daya sebar","Finishing","Area aplikasi","Standard / spesifikasi","BRAND","MODEL"],
@@ -2331,17 +2330,100 @@ $aturan_digit = [
 ];
 
 // Function
-function prosesAturanDigit($aturan_digit)
+// function prosesAturanDigit($aturan_digit)
+// {
+//     $counts = [];
+//     $duplicates = [];
+
+//     foreach ($aturan_digit as $index => $row) {
+//         $kode = $row[0] ?? null;
+//         if ($kode !== null) {
+//             if (!isset($counts[$kode])) {
+//                 $counts[$kode] = [];
+//             }
+//             $counts[$kode][] = $index;
+//         }
+//     }
+
+//     foreach ($counts as $kode => $indexes) {
+//         if (count($indexes) > 1) {
+//             $duplicates[$kode] = $indexes;
+//         }
+//     }
+
+//     if (!empty($duplicates)) {
+//         echo "<h3>Ditemukan Kode Duplikat!</h3>";
+//         echo "<ul>";
+//         foreach ($duplicates as $kode => $indexes) {
+//             $baris = array_map(function ($i) {
+//                 return $i + 1;
+//             }, $indexes); // Baris ke-1, 2, dst.
+//             echo "<li>Kode <b>'$kode'</b> muncul sebanyak <b>" . count($indexes) . "x</b> pada baris ke: " . implode(', ', $baris) . "</li>";
+//         }
+//         echo "</ul>";
+//     } else {
+//         echo "<pre>";
+//         echo "Tidak ada kode duplikat dalam array.";
+//         echo "</pre>";
+//     }
+// }
+
+function prosesAturanDigit($aturan_digit, $conn = null)
 {
-    $counts = [];
+    // Mapping kode kelompok_utama berdasarkan nomor urut/id (1 => '30', 2 => '31', dst.)
+    // serta fallback berdasarkan digit/karakter pertama kode yang ada di kelompok_utama
+    $map_by_id   = [];
+    $map_by_kode = [];
+
+    if ($conn) {
+        $res = mysqli_query($conn, "SELECT id, kode FROM kelompok_utama ORDER BY id ASC");
+        if ($res) {
+            $urutan = 1;
+            while ($row = mysqli_fetch_assoc($res)) {
+                $kode_bersih = trim(preg_replace('/[\s\x{00A0}]+/u', '', (string) $row['kode']));
+                if ($kode_bersih === '') {
+                    continue;
+                }
+                $id_utama = (int) $row['id'];
+                $map_by_id[$id_utama] = $kode_bersih;
+                if (!isset($map_by_id[$urutan])) {
+                    $map_by_id[$urutan] = $kode_bersih;
+                }
+
+                $awalan = substr($kode_bersih, 0, 1);
+                if (!isset($map_by_kode[$awalan])) {
+                    $map_by_kode[$awalan] = $kode_bersih;
+                }
+                $urutan++;
+            }
+        }
+    }
+
+    // Ubah hanya karakter/digit pertama pada $row[0]
+    foreach ($aturan_digit as &$row) {
+        if (!isset($row[0]) || trim((string) $row[0]) === '') {
+            continue;
+        }
+
+        $kode_asal = trim(preg_replace('/[\s\x{00A0}]+/u', '', (string) $row[0]));
+        $char_awal = substr($kode_asal, 0, 1);
+        $num_awal  = (int) $char_awal;
+
+        if ($num_awal > 0 && isset($map_by_id[$num_awal])) {
+            $row[0] = substr_replace($kode_asal, $map_by_id[$num_awal], 0, 1);
+        } elseif (isset($map_by_kode[$char_awal])) {
+            $row[0] = substr_replace($kode_asal, $map_by_kode[$char_awal], 0, 1);
+        }
+    }
+    unset($row);
+
+    // Cek kode duplikat setelah digit awal diperbarui
+    $counts     = [];
     $duplicates = [];
 
     foreach ($aturan_digit as $index => $row) {
         $kode = $row[0] ?? null;
-        if ($kode !== null) {
-            if (!isset($counts[$kode])) {
-                $counts[$kode] = [];
-            }
+        if ($kode !== null && $kode !== '') {
             $counts[$kode][] = $index;
         }
     }
@@ -2353,19 +2435,75 @@ function prosesAturanDigit($aturan_digit)
     }
 
     if (!empty($duplicates)) {
-        echo "<h3>Ditemukan Kode Duplikat!</h3>";
-        echo "<ul>";
+        echo "<h3>Ditemukan Kode Duplikat!</h3><ul>";
         foreach ($duplicates as $kode => $indexes) {
-            $baris = array_map(function ($i) {
-                return $i + 1;
-            }, $indexes); // Baris ke-1, 2, dst.
+            $baris = array_map(fn($i) => $i + 1, $indexes);
             echo "<li>Kode <b>'$kode'</b> muncul sebanyak <b>" . count($indexes) . "x</b> pada baris ke: " . implode(', ', $baris) . "</li>";
         }
         echo "</ul>";
     } else {
-        echo "<pre>";
-        echo "Tidak ada kode duplikat dalam array.";
-        echo "</pre>";
+        echo "<pre>Tidak ada kode duplikat dalam array.</pre>";
+    }
+
+    return $aturan_digit;
+}
+
+function resetAturanDigit($conn, $data)
+{
+    try {
+        mysqli_query($conn, "SET FOREIGN_KEY_CHECKS = 0;");
+
+        $truncateQuery = "TRUNCATE TABLE aturan_digit";
+        if (!mysqli_query($conn, $truncateQuery)) {
+            mysqli_query($conn, "SET FOREIGN_KEY_CHECKS = 1;");
+            throw new Exception("Gagal melakukan TRUNCATE: " . mysqli_error($conn));
+        }
+
+        mysqli_query($conn, "SET FOREIGN_KEY_CHECKS = 1;");
+
+        $values = [];
+        foreach ($data as $row) {
+            $kode_raw = trim((string) ($row[0] ?? ''));
+            if ($kode_raw === '') {
+                continue;
+            }
+
+            $kode = mysqli_real_escape_string($conn, $kode_raw);
+
+            $param_d6  = isset($row[1])  && $row[1]  !== '' ? "'" . mysqli_real_escape_string($conn, (string) $row[1])  . "'" : "NULL";
+            $param_d7  = isset($row[2])  && $row[2]  !== '' ? "'" . mysqli_real_escape_string($conn, (string) $row[2])  . "'" : "NULL";
+            $param_d8  = isset($row[3])  && $row[3]  !== '' ? "'" . mysqli_real_escape_string($conn, (string) $row[3])  . "'" : "NULL";
+            $param_d9  = isset($row[4])  && $row[4]  !== '' ? "'" . mysqli_real_escape_string($conn, (string) $row[4])  . "'" : "NULL";
+            $param_d10 = isset($row[5])  && $row[5]  !== '' ? "'" . mysqli_real_escape_string($conn, (string) $row[5])  . "'" : "NULL";
+            $param_d11 = isset($row[6])  && $row[6]  !== '' ? "'" . mysqli_real_escape_string($conn, (string) $row[6])  . "'" : "NULL";
+            $param_d12 = isset($row[7])  && $row[7]  !== '' ? "'" . mysqli_real_escape_string($conn, (string) $row[7])  . "'" : "NULL";
+            $param_d13 = isset($row[8])  && $row[8]  !== '' ? "'" . mysqli_real_escape_string($conn, (string) $row[8])  . "'" : "NULL";
+            $param_d14 = isset($row[9])  && $row[9]  !== '' ? "'" . mysqli_real_escape_string($conn, (string) $row[9])  . "'" : "NULL";
+            $param_d15 = isset($row[10]) && $row[10] !== '' ? "'" . mysqli_real_escape_string($conn, (string) $row[10]) . "'" : "NULL";
+
+            $values[] = "('$kode', $param_d6, $param_d7, $param_d8, $param_d9, $param_d10, $param_d11, $param_d12, $param_d13, $param_d14, $param_d15)";
+        }
+
+        if (!empty($values)) {
+            $insertQuery = "INSERT INTO aturan_digit (
+                kode_kategori, 
+                param_d6, param_d7, param_d8, param_d9, param_d10, 
+                param_d11, param_d12, param_d13, param_d14, param_d15
+            ) VALUES " . implode(', ', $values);
+
+            if (mysqli_query($conn, $insertQuery)) {
+                echo "<b>Berhasil!</b> Tabel <code>aturan_digit</code> telah dikosongkan dan diisi ulang dengan " . count($values) . " data baru.";
+                return true;
+            }
+
+            throw new Exception("Gagal insert data: " . mysqli_error($conn));
+        }
+
+        return false;
+    } catch (Exception $e) {
+        mysqli_query($conn, "SET FOREIGN_KEY_CHECKS = 1;");
+        echo "<b>Error:</b> " . $e->getMessage();
+        return false;
     }
 }
 
@@ -2377,6 +2515,7 @@ function resetKelompokUtama($conn, $data)
 
         $truncateQuery = "TRUNCATE TABLE kelompok_utama";
         if (!mysqli_query($conn, $truncateQuery)) {
+            mysqli_query($conn, "SET FOREIGN_KEY_CHECKS = 1;");
             throw new Exception("Gagal melakukan TRUNCATE: " . mysqli_error($conn));
         }
 
@@ -2386,10 +2525,13 @@ function resetKelompokUtama($conn, $data)
         // 2. Susun Single Multi-Insert Query
         $values = [];
         foreach ($data as $row) {
-            // Mengakses elemen array berdasarkan indeks angka [0, 1, 2]
-            $kode        = mysqli_real_escape_string($conn, $row[0] ?? '');
-            $keterangan  = mysqli_real_escape_string($conn, $row[1] ?? '');
-            $nama_barang = mysqli_real_escape_string($conn, $row[2] ?? '');
+            $kode        = mysqli_real_escape_string($conn, trim((string) ($row[0] ?? '')));
+            $keterangan  = mysqli_real_escape_string($conn, trim((string) ($row[1] ?? '')));
+            $nama_barang = mysqli_real_escape_string($conn, trim((string) ($row[2] ?? '')));
+
+            if ($kode === '' && $keterangan === '' && $nama_barang === '') {
+                continue;
+            }
 
             $values[] = "('$kode', '$keterangan', '$nama_barang')";
         }
@@ -2400,14 +2542,13 @@ function resetKelompokUtama($conn, $data)
             if (mysqli_query($conn, $insertQuery)) {
                 echo "<b>Berhasil!</b> Tabel <code>kelompok_utama</code> telah dikosongkan dan diisi ulang dengan " . count($values) . " data baru.";
                 return true;
-            } else {
-                throw new Exception("Gagal insert data: " . mysqli_error($conn));
             }
+
+            throw new Exception("Gagal insert data: " . mysqli_error($conn));
         }
 
         return false;
     } catch (Exception $e) {
-        // Memastikan FK Check selalu diaktifkan kembali jika terjadi error
         mysqli_query($conn, "SET FOREIGN_KEY_CHECKS = 1;");
         echo "<b>Error:</b> " . $e->getMessage();
         return false;
@@ -2417,38 +2558,63 @@ function resetKelompokUtama($conn, $data)
 function resetSubKelompokUtama($conn, $data)
 {
     try {
-        // 1. Ambil Map/Mapping ID dari kelompok_utama berdasarkan kode
+        // 1. Mapping id kelompok_utama => [id, kode]
         $map_d1 = [];
         $res = mysqli_query($conn, "SELECT id, kode FROM kelompok_utama");
+        if (!$res) {
+            throw new Exception("Gagal membaca kelompok_utama: " . mysqli_error($conn));
+        }
         while ($row = mysqli_fetch_assoc($res)) {
-            $map_d1[$row['kode']] = $row['id'];
+            $id_utama = (int) $row['id'];
+            $map_d1[$id_utama] = [
+                'id'   => $id_utama,
+                'kode' => trim(preg_replace('/[\s\x{00A0}]+/u', '', (string) $row['kode'])),
+            ];
         }
 
-        // 2. Matikan FK Check & Truncate tabel sub_kelompok_utama
+        if (empty($map_d1)) {
+            throw new Exception("Tabel kelompok_utama kosong, isi dulu sebelum mengisi sub_kelompok_utama.");
+        }
+
+        // 2. Matikan FK Check & Truncate
         mysqli_query($conn, "SET FOREIGN_KEY_CHECKS = 0;");
         if (!mysqli_query($conn, "TRUNCATE TABLE sub_kelompok_utama")) {
+            mysqli_query($conn, "SET FOREIGN_KEY_CHECKS = 1;");
             throw new Exception("Gagal melakukan TRUNCATE: " . mysqli_error($conn));
         }
         mysqli_query($conn, "SET FOREIGN_KEY_CHECKS = 1;");
 
-        // 3. Susun Query Multi-Insert
+        // 3. Susun Multi-Insert
         $values = [];
-        foreach ($data as $item) {
-            // Mengakses berdasarkan indeks angka [0: d1, 1: d2, 2: keterangan, 3: nama_barang]
-            $d1          = $item[0] ?? '';
-            $d2          = $item[1] ?? '';
-            $ket         = mysqli_real_escape_string($conn, $item[2] ?? '');
-            $nama_barang = mysqli_real_escape_string($conn, $item[3] ?? '');
+        foreach ($data as $i => $item) {
+            $raw_id = (string) ($item[0] ?? '');
+            $id_str = preg_replace('/\D/', '', $raw_id); // ambil digit ID kelompok_utama
 
-            // Validasi apakah kunci d1 ada di dalam mapping
-            if (!isset($map_d1[$d1])) {
-                throw new Exception("Kode kelompok utama '$d1' tidak ditemukan di database.");
+            if ($id_str === '') {
+                // baris kosong/header: lewati
+                continue;
             }
 
-            $kelompok_utama_id = $map_d1[$d1];
-            $gabungan          = $d1 . $d2; // Kombinasi D1 + D2
+            $kelompok_utama_id = (int) $id_str;
+            if (!isset($map_d1[$kelompok_utama_id])) {
+                throw new Exception(
+                    "Baris " . ($i + 1) . ": id kelompok_utama '$raw_id' tidak ditemukan. " .
+                    "ID di database: " . implode(', ', array_keys($map_d1))
+                );
+            }
 
-            $values[] = "($kelompok_utama_id, '$d2', '$gabungan', '$ket', '$nama_barang')";
+            // D2: kode asli dari $item[1] (buang spasi biasa maupun non-breaking)
+            $d2          = trim(preg_replace('/[\s\x{00A0}]+/u', '', (string) ($item[1] ?? '')));
+            $ket         = mysqli_real_escape_string($conn, trim((string) ($item[2] ?? '')));
+            $nama_barang = mysqli_real_escape_string($conn, trim((string) ($item[3] ?? '')));
+
+            $kode_utama = $map_d1[$kelompok_utama_id]['kode']; // KODE dari kelompok_utama (misal: 30)
+            $gabungan   = $kode_utama . $d2;                   // Gabungan kode kelompok_utama + D2
+
+            $kode_esc     = mysqli_real_escape_string($conn, $d2);
+            $gabungan_esc = mysqli_real_escape_string($conn, $gabungan);
+
+            $values[] = "($kelompok_utama_id, '$kode_esc', '$gabungan_esc', '$ket', '$nama_barang')";
         }
 
         if (!empty($values)) {
@@ -2457,9 +2623,9 @@ function resetSubKelompokUtama($conn, $data)
             if (mysqli_query($conn, $sql)) {
                 echo "<b>Berhasil!</b> Tabel <code>sub_kelompok_utama</code> telah diisi ulang dengan " . count($values) . " data baru.";
                 return true;
-            } else {
-                throw new Exception("Gagal insert: " . mysqli_error($conn));
             }
+
+            throw new Exception("Gagal insert: " . mysqli_error($conn));
         }
 
         return false;
@@ -2470,57 +2636,385 @@ function resetSubKelompokUtama($conn, $data)
     }
 }
 
+// function resetKategori($conn, $data)
+// {
+//     try {
+//         // 1. Ambil Map ID dari kelompok_utama (Key = kode d1)
+//         $map_d1 = [];
+//         $res1 = mysqli_query($conn, "SELECT id, kode FROM kelompok_utama");
+//         while ($row = mysqli_fetch_assoc($res1)) {
+//             $map_d1[$row['kode']] = $row['id'];
+//         }
+
+//         // 2. Ambil Map ID dari sub_kelompok_utama 
+//         // KEY digabung: "kelompok_utama_id . '_' . kode_d2" agar pas dan unik!
+//         $map_d2 = [];
+//         $res2 = mysqli_query($conn, "SELECT id, kelompok_utama_id, kode FROM sub_kelompok_utama");
+//         while ($row = mysqli_fetch_assoc($res2)) {
+//             $key = $row['kelompok_utama_id'] . '_' . $row['kode'];
+//             $map_d2[$key] = $row['id'];
+//         }
+
+//         // 3. Matikan FK Check & Truncate tabel kategori
+//         mysqli_query($conn, "SET FOREIGN_KEY_CHECKS = 0;");
+//         if (!mysqli_query($conn, "TRUNCATE TABLE kategori")) {
+//             throw new Exception("Gagal melakukan TRUNCATE: " . mysqli_error($conn));
+//         }
+//         mysqli_query($conn, "SET FOREIGN_KEY_CHECKS = 1;");
+
+//         // 4. Susun Query Multi-Insert
+//         $values = [];
+
+//         foreach ($data as $item) {
+//             // Penyesuaian ke indeks numerik array
+//             $d1 = $item[0];
+//             $d2 = $item[1];
+//             $d3 = $item[2];
+//             $ket = mysqli_real_escape_string($conn, $item[3]);
+
+//             // Step A: Cari ID Kelompok Utama dulu
+//             $kelompok_utama_id = isset($map_d1[$d1]) ? $map_d1[$d1] : 'NULL';
+
+//             // Step B: Cari ID Sub Kelompok Utama yang TEPAT sesuai kelompok_utama_id & kode d2-nya
+//             $key_sub = $kelompok_utama_id . '_' . $d2;
+//             $sub_kelompok_utama_id = isset($map_d2[$key_sub]) ? $map_d2[$key_sub] : 'NULL';
+
+//             $gabungan = $d1 . $d2 . $d3; // Kombinasi D1 + D2 + D3
+
+//             // Jika struktur tabel kategori membutuhkan 5 / 6 kolom, sesuaikan di bawah ini:
+//             // Opsi 1: Jika kolom 'nama_barang' masih ada di DB tapi diisi sama dengan 'keterangan'
+//             $values[] = "($kelompok_utama_id, $sub_kelompok_utama_id, '$d3', '$gabungan', '$ket', null)";
+
+//             // Opsi 2: Jika kolom 'nama_barang' sudah dihapus di DB, gunakan baris berikut:
+//             // $values[] = "($kelompok_utama_id, $sub_kelompok_utama_id, '$d3', '$gabungan', '$ket')";
+//         }
+
+//         // 5. Eksekusi Query Multi-Insert
+//         if (!empty($values)) {
+//             $sql = "INSERT INTO kategori (kelompok_utama_id, sub_kelompok_utama_id, kode, gabungan, keterangan, nama_barang) VALUES " . implode(', ', $values);
+
+//             if (mysqli_query($conn, $sql)) {
+//                 echo "<b>Berhasil!</b> Tabel <code>kategori</code> telah diisi ulang dengan " . count($values) . " data baru.";
+//                 return true;
+//             } else {
+//                 throw new Exception("Gagal insert: " . mysqli_error($conn));
+//             }
+//         } else {
+//             echo "<b>Peringatan:</b> Tidak ada data valid yang dapat di-insert.";
+//         }
+
+//         return false;
+//     } catch (Exception $e) {
+//         mysqli_query($conn, "SET FOREIGN_KEY_CHECKS = 1;");
+//         echo "<b>Error:</b> " . $e->getMessage();
+//         return false;
+//     }
+// }
+
+// function resetSubKategori($conn, $data)
+// {
+//     try {
+//         // 1. Ambil Map dari KATEGORI dengan key gabungan bertingkat "d1_d2_d3"
+//         // Mengambil ID Kategori sekaligus Parent ID di atasnya (sub_kelompok & kelompok_utama)
+//         $map_kategori = [];
+//         $sql = "SELECT k.id AS kategori_id, 
+//                        k.sub_kelompok_utama_id, 
+//                        k.kelompok_utama_id, 
+//                        ku.kode AS d1, 
+//                        sku.kode AS d2, 
+//                        k.kode AS d3 
+//                 FROM kategori k
+//                 JOIN sub_kelompok_utama sku ON k.sub_kelompok_utama_id = sku.id
+//                 JOIN kelompok_utama ku ON k.kelompok_utama_id = ku.id";
+
+//         $res = mysqli_query($conn, $sql);
+//         while ($row = mysqli_fetch_assoc($res)) {
+//             $key = $row['d1'] . '_' . $row['d2'] . '_' . $row['d3'];
+//             $map_kategori[$key] = [
+//                 'kategori_id'           => $row['kategori_id'],
+//                 'sub_kelompok_utama_id' => $row['sub_kelompok_utama_id'],
+//                 'kelompok_utama_id'     => $row['kelompok_utama_id']
+//             ];
+//         }
+
+//         // 2. Matikan FK Check & Truncate tabel sub_kategori
+//         mysqli_query($conn, "SET FOREIGN_KEY_CHECKS = 0;");
+//         if (!mysqli_query($conn, "TRUNCATE TABLE sub_kategori")) {
+//             throw new Exception("Gagal melakukan TRUNCATE sub_kategori: " . mysqli_error($conn));
+//         }
+//         mysqli_query($conn, "SET FOREIGN_KEY_CHECKS = 1;");
+
+//         // 3. Susun Query Multi-Insert
+//         $values = [];
+//         $tanpa_parent = [];
+//         $seen_keys = []; // Anti-Duplikasi record yang sama
+
+//         foreach ($data as $item) {
+//             // Penyesuaian ke indeks numerik array
+//             $d1 = trim($item[0]);
+//             $d2 = trim($item[1]);
+//             $d3 = trim($item[2]);
+//             $d4 = trim($item[3]);
+//             $ket = mysqli_real_escape_string($conn, trim($item[4]));
+
+//             $parent_key = $d1 . '_' . $d2 . '_' . $d3;
+
+//             // Cek Parent Kategori
+//             if (!isset($map_kategori[$parent_key])) {
+//                 $tanpa_parent[] = [
+//                     'd1' => $d1,
+//                     'd2' => $d2,
+//                     'd3' => $d3,
+//                     'd4' => $d4,
+//                     'keterangan' => $ket,
+//                     'alasan' => "Kategori Parent ({$d1}.{$d2}.{$d3}) Tidak Ditemukan"
+//                 ];
+//                 continue;
+//             }
+
+//             // Mencegah Duplikasi Row
+//             $full_code = $d1 . $d2 . $d3 . $d4;
+//             if (isset($seen_keys[$full_code])) {
+//                 continue; // Skip data duplikat
+//             }
+//             $seen_keys[$full_code] = true;
+
+//             $kategori_id           = $map_kategori[$parent_key]['kategori_id'];
+//             $sub_kelompok_utama_id = $map_kategori[$parent_key]['sub_kelompok_utama_id'];
+//             $kelompok_utama_id     = $map_kategori[$parent_key]['kelompok_utama_id'];
+
+//             // Opsi 1: Jika kolom 'nama_barang' masih ada di DB, samakan nilainya dengan 'keterangan'
+//             $values[] = "($kelompok_utama_id, $sub_kelompok_utama_id, $kategori_id, '$d4', '$full_code', '$ket', null)";
+
+//             // Opsi 2: Jika kolom 'nama_barang' sudah dihapus di DB, gunakan baris berikut:
+//             // $values[] = "($kelompok_utama_id, $sub_kelompok_utama_id, $kategori_id, '$d4', '$full_code', '$ket')";
+//         }
+
+//         // 4. Eksekusi Multi-Insert
+//         if (!empty($values)) {
+//             $sql = "INSERT INTO sub_kategori (kelompok_utama_id, sub_kelompok_utama_id, kategori_id, kode, gabungan, keterangan, nama_barang) VALUES " . implode(', ', $values);
+
+//             if (!mysqli_query($conn, $sql)) {
+//                 throw new Exception("Gagal insert ke sub_kategori: " . mysqli_error($conn));
+//             }
+//             echo "<b>Berhasil!</b> Tabel <code>sub_kategori</code> telah diisi dengan " . count($values) . " data baru.<br>";
+//         } else {
+//             echo "<b>Peringatan:</b> Tidak ada data valid yang bisa dimasukkan.<br>";
+//         }
+
+//         // 5. Cetak Laporan Data Orphan / Tanpa Parent
+//         if (!empty($tanpa_parent)) {
+//             echo "<br><h4 style='color: red;'>⚠️ Perhatian: Ada " . count($tanpa_parent) . " Data ORPHAN (Harus Diinput Manual/Dibenahi):</h4>";
+//             echo "<table border='1' cellpadding='6' cellspacing='0' style='border-collapse:collapse;'>";
+//             echo "<tr style='background-color:#f2f2f2;'><th>D1</th><th>D2</th><th>D3</th><th>D4</th><th>Keterangan</th><th>Penyebab Orphan</th></tr>";
+//             foreach ($tanpa_parent as $tp) {
+//                 echo "<tr>";
+//                 echo "<td>{$tp['d1']}</td><td>{$tp['d2']}</td><td>{$tp['d3']}</td><td>{$tp['d4']}</td>";
+//                 echo "<td>{$tp['keterangan']}</td>";
+//                 echo "<td style='color:red;'>{$tp['alasan']}</td>";
+//                 echo "</tr>";
+//             }
+//             echo "</table>";
+//         }
+
+//         return true;
+//     } catch (Exception $e) {
+//         mysqli_query($conn, "SET FOREIGN_KEY_CHECKS = 1;");
+//         echo "<b>Error:</b> " . $e->getMessage();
+//         return false;
+//     }
+// }
+
+// function resetTurunanSubKategori($conn, $data)
+// {
+//     try {
+//         // 1. Ambil Map dari SUB_KATEGORI dengan key gabungan bertingkat "d1_d2_d3_d4"
+//         // Mengambil ID Sub Kategori sekaligus seluruh Parent ID di atasnya
+//         $map_sub_kategori = [];
+//         $sql = "SELECT sk.id AS sub_kategori_id, 
+//                        sk.kategori_id,
+//                        sk.sub_kelompok_utama_id, 
+//                        sk.kelompok_utama_id, 
+//                        ku.kode AS d1, 
+//                        sku.kode AS d2, 
+//                        k.kode AS d3,
+//                        sk.kode AS d4
+//                 FROM sub_kategori sk
+//                 JOIN kategori k ON sk.kategori_id = k.id
+//                 JOIN sub_kelompok_utama sku ON sk.sub_kelompok_utama_id = sku.id
+//                 JOIN kelompok_utama ku ON sk.kelompok_utama_id = ku.id";
+
+//         $res = mysqli_query($conn, $sql);
+//         while ($row = mysqli_fetch_assoc($res)) {
+//             $key = $row['d1'] . '_' . $row['d2'] . '_' . $row['d3'] . '_' . $row['d4'];
+//             $map_sub_kategori[$key] = [
+//                 'sub_kategori_id'       => $row['sub_kategori_id'],
+//                 'kategori_id'           => $row['kategori_id'],
+//                 'sub_kelompok_utama_id' => $row['sub_kelompok_utama_id'],
+//                 'kelompok_utama_id'     => $row['kelompok_utama_id']
+//             ];
+//         }
+
+//         // 2. Matikan FK Check & Truncate tabel turunan_sub_kategori
+//         mysqli_query($conn, "SET FOREIGN_KEY_CHECKS = 0;");
+//         if (!mysqli_query($conn, "TRUNCATE TABLE turunan_sub_kategori")) {
+//             throw new Exception("Gagal melakukan TRUNCATE turunan_sub_kategori: " . mysqli_error($conn));
+//         }
+//         mysqli_query($conn, "SET FOREIGN_KEY_CHECKS = 1;");
+
+//         // 3. Susun Query Multi-Insert
+//         $values = [];
+//         $tanpa_parent = [];
+//         $seen_keys = []; // Anti-Duplikasi record yang sama
+
+//         foreach ($data as $item) {
+//             // Pemetaan indeks array numerik
+//             $d1 = trim($item[0]);
+//             $d2 = trim($item[1]);
+//             $d3 = trim($item[2]);
+//             $d4 = trim($item[3]);
+//             $d5 = trim($item[4]);
+//             $ket = mysqli_real_escape_string($conn, trim($item[5]));
+
+//             $parent_key = $d1 . '_' . $d2 . '_' . $d3 . '_' . $d4;
+
+//             // Cek Parent Sub Kategori
+//             if (!isset($map_sub_kategori[$parent_key])) {
+//                 $tanpa_parent[] = [
+//                     'd1' => $d1,
+//                     'd2' => $d2,
+//                     'd3' => $d3,
+//                     'd4' => $d4,
+//                     'd5' => $d5,
+//                     'keterangan' => $ket,
+//                     'alasan' => "Sub Kategori Parent ({$d1}.{$d2}.{$d3}.{$d4}) Tidak Ditemukan"
+//                 ];
+//                 continue;
+//             }
+
+//             // Mencegah Duplikasi Row (D1 s/d D5)
+//             $full_code = $d1 . $d2 . $d3 . $d4 . $d5;
+//             if (isset($seen_keys[$full_code])) {
+//                 continue; // Skip data duplikat
+//             }
+//             $seen_keys[$full_code] = true;
+
+//             $sub_kategori_id       = $map_sub_kategori[$parent_key]['sub_kategori_id'];
+//             $kategori_id           = $map_sub_kategori[$parent_key]['kategori_id'];
+//             $sub_kelompok_utama_id = $map_sub_kategori[$parent_key]['sub_kelompok_utama_id'];
+//             $kelompok_utama_id     = $map_sub_kategori[$parent_key]['kelompok_utama_id'];
+
+//             // Opsi 1: Jika kolom 'nama_barang' masih ada di DB, samakan nilainya dengan 'keterangan'
+//             $values[] = "($kelompok_utama_id, $sub_kelompok_utama_id, $kategori_id, $sub_kategori_id, '$d5', '$full_code', '$ket', null)";
+
+//             // Opsi 2: Jika kolom 'nama_barang' sudah tidak ada di DB, gunakan baris berikut:
+//             // $values[] = "($kelompok_utama_id, $sub_kelompok_utama_id, $kategori_id, $sub_kategori_id, '$d5', '$full_code', '$ket')";
+//         }
+
+//         // 4. Eksekusi Multi-Insert
+//         if (!empty($values)) {
+//             $sql = "INSERT INTO turunan_sub_kategori (kelompok_utama_id, sub_kelompok_utama_id, kategori_id, sub_kategori_id, kode, gabungan, keterangan, nama_barang) VALUES " . implode(', ', $values);
+
+//             if (!mysqli_query($conn, $sql)) {
+//                 throw new Exception("Gagal insert ke turunan_sub_kategori: " . mysqli_error($conn));
+//             }
+//             echo "<b>Berhasil!</b> Tabel <code>turunan_sub_kategori</code> telah diisi dengan " . count($values) . " data baru.<br>";
+//         } else {
+//             echo "<b>Peringatan:</b> Tidak ada data valid yang bisa dimasukkan.<br>";
+//         }
+
+//         // 5. Cetak Laporan Data Orphan / Tanpa Parent
+//         if (!empty($tanpa_parent)) {
+//             echo "<br><h4 style='color: red;'>⚠️ Perhatian: Ada " . count($tanpa_parent) . " Data ORPHAN (Harus Diinput Manual/Dibenahi):</h4>";
+//             echo "<table border='1' cellpadding='6' cellspacing='0' style='border-collapse:collapse;'>";
+//             echo "<tr style='background-color:#f2f2f2;'><th>D1</th><th>D2</th><th>D3</th><th>D4</th><th>D5</th><th>Keterangan</th><th>Penyebab Orphan</th></tr>";
+//             foreach ($tanpa_parent as $tp) {
+//                 echo "<tr>";
+//                 echo "<td>{$tp['d1']}</td><td>{$tp['d2']}</td><td>{$tp['d3']}</td><td>{$tp['d4']}</td><td>{$tp['d5']}</td>";
+//                 echo "<td>{$tp['keterangan']}</td>";
+//                 echo "<td style='color:red;'>{$tp['alasan']}</td>";
+//                 echo "</tr>";
+//             }
+//             echo "</table>";
+//         }
+
+//         return true;
+//     } catch (Exception $e) {
+//         mysqli_query($conn, "SET FOREIGN_KEY_CHECKS = 1;");
+//         echo "<b>Error:</b> " . $e->getMessage();
+//         return false;
+//     }
+// }
+
 function resetKategori($conn, $data)
 {
     try {
-        // 1. Ambil Map ID dari kelompok_utama (Key = kode d1)
+        // 1. Mapping id kelompok_utama => ['id' => id, 'kode' => kode_d1]
         $map_d1 = [];
         $res1 = mysqli_query($conn, "SELECT id, kode FROM kelompok_utama");
+        if (!$res1) {
+            throw new Exception("Gagal membaca kelompok_utama: " . mysqli_error($conn));
+        }
         while ($row = mysqli_fetch_assoc($res1)) {
-            $map_d1[$row['kode']] = $row['id'];
+            $id_d1 = (int) $row['id'];
+            $map_d1[$id_d1] = [
+                'id'   => $id_d1,
+                'kode' => trim(preg_replace('/[\s\x{00A0}]+/u', '', (string) $row['kode'])),
+            ];
         }
 
-        // 2. Ambil Map ID dari sub_kelompok_utama 
-        // KEY digabung: "kelompok_utama_id . '_' . kode_d2" agar pas dan unik!
+        // 2. Mapping "kelompok_utama_id_kode_d2" => id sub_kelompok_utama
         $map_d2 = [];
         $res2 = mysqli_query($conn, "SELECT id, kelompok_utama_id, kode FROM sub_kelompok_utama");
+        if (!$res2) {
+            throw new Exception("Gagal membaca sub_kelompok_utama: " . mysqli_error($conn));
+        }
         while ($row = mysqli_fetch_assoc($res2)) {
-            $key = $row['kelompok_utama_id'] . '_' . $row['kode'];
-            $map_d2[$key] = $row['id'];
+            $kode_d2 = trim(preg_replace('/[\s\x{00A0}]+/u', '', (string) $row['kode']));
+            $key = (int) $row['kelompok_utama_id'] . '_' . $kode_d2;
+            $map_d2[$key] = (int) $row['id'];
         }
 
         // 3. Matikan FK Check & Truncate tabel kategori
         mysqli_query($conn, "SET FOREIGN_KEY_CHECKS = 0;");
         if (!mysqli_query($conn, "TRUNCATE TABLE kategori")) {
+            mysqli_query($conn, "SET FOREIGN_KEY_CHECKS = 1;");
             throw new Exception("Gagal melakukan TRUNCATE: " . mysqli_error($conn));
         }
         mysqli_query($conn, "SET FOREIGN_KEY_CHECKS = 1;");
 
         // 4. Susun Query Multi-Insert
         $values = [];
-
         foreach ($data as $item) {
-            // Penyesuaian ke indeks numerik array
-            $d1 = $item[0];
-            $d2 = $item[1];
-            $d3 = $item[2];
-            $ket = mysqli_real_escape_string($conn, $item[3]);
+            $raw_d1 = trim(preg_replace('/[\s\x{00A0}]+/u', '', (string) ($item[0] ?? '')));
+            $d2     = trim(preg_replace('/[\s\x{00A0}]+/u', '', (string) ($item[1] ?? '')));
+            $d3     = trim(preg_replace('/[\s\x{00A0}]+/u', '', (string) ($item[2] ?? '')));
+            $ket    = mysqli_real_escape_string($conn, trim((string) ($item[3] ?? '')));
 
-            // Step A: Cari ID Kelompok Utama dulu
-            $kelompok_utama_id = isset($map_d1[$d1]) ? $map_d1[$d1] : 'NULL';
+            if ($raw_d1 === '' && $d2 === '' && $d3 === '') {
+                continue;
+            }
 
-            // Step B: Cari ID Sub Kelompok Utama yang TEPAT sesuai kelompok_utama_id & kode d2-nya
+            $id_d1 = (int) preg_replace('/\D/', '', $raw_d1);
+            if (!isset($map_d1[$id_d1])) {
+                continue;
+            }
+
+            $kelompok_utama_id = $map_d1[$id_d1]['id'];
+            $kode_d1           = $map_d1[$id_d1]['kode'];
+
             $key_sub = $kelompok_utama_id . '_' . $d2;
-            $sub_kelompok_utama_id = isset($map_d2[$key_sub]) ? $map_d2[$key_sub] : 'NULL';
+            if (!isset($map_d2[$key_sub])) {
+                continue;
+            }
 
-            $gabungan = $d1 . $d2 . $d3; // Kombinasi D1 + D2 + D3
+            $sub_kelompok_utama_id = $map_d2[$key_sub];
+            $gabungan              = $kode_d1 . $d2 . $d3;
 
-            // Jika struktur tabel kategori membutuhkan 5 / 6 kolom, sesuaikan di bawah ini:
-            // Opsi 1: Jika kolom 'nama_barang' masih ada di DB tapi diisi sama dengan 'keterangan'
-            $values[] = "($kelompok_utama_id, $sub_kelompok_utama_id, '$d3', '$gabungan', '$ket', null)";
+            $d3_esc       = mysqli_real_escape_string($conn, $d3);
+            $gabungan_esc = mysqli_real_escape_string($conn, $gabungan);
 
-            // Opsi 2: Jika kolom 'nama_barang' sudah dihapus di DB, gunakan baris berikut:
-            // $values[] = "($kelompok_utama_id, $sub_kelompok_utama_id, '$d3', '$gabungan', '$ket')";
+            $values[] = "($kelompok_utama_id, $sub_kelompok_utama_id, '$d3_esc', '$gabungan_esc', '$ket', null)";
         }
 
         // 5. Eksekusi Query Multi-Insert
@@ -2530,13 +3024,12 @@ function resetKategori($conn, $data)
             if (mysqli_query($conn, $sql)) {
                 echo "<b>Berhasil!</b> Tabel <code>kategori</code> telah diisi ulang dengan " . count($values) . " data baru.";
                 return true;
-            } else {
-                throw new Exception("Gagal insert: " . mysqli_error($conn));
             }
-        } else {
-            echo "<b>Peringatan:</b> Tidak ada data valid yang dapat di-insert.";
+
+            throw new Exception("Gagal insert: " . mysqli_error($conn));
         }
 
+        echo "<b>Peringatan:</b> Tidak ada data valid yang dapat di-insert.";
         return false;
     } catch (Exception $e) {
         mysqli_query($conn, "SET FOREIGN_KEY_CHECKS = 1;");
@@ -2548,80 +3041,92 @@ function resetKategori($conn, $data)
 function resetSubKategori($conn, $data)
 {
     try {
-        // 1. Ambil Map dari KATEGORI dengan key gabungan bertingkat "d1_d2_d3"
-        // Mengambil ID Kategori sekaligus Parent ID di atasnya (sub_kelompok & kelompok_utama)
+        // 1. Ambil Map kategori berdasarkan "kelompok_utama_id_kode_d2_kode_d3"
         $map_kategori = [];
-        $sql = "SELECT k.id AS kategori_id, 
-                       k.sub_kelompok_utama_id, 
-                       k.kelompok_utama_id, 
-                       ku.kode AS d1, 
-                       sku.kode AS d2, 
-                       k.kode AS d3 
+        $sql = "SELECT k.id AS kategori_id,
+                       k.sub_kelompok_utama_id,
+                       k.kelompok_utama_id,
+                       ku.kode AS kode_d1,
+                       sku.kode AS kode_d2,
+                       k.kode AS kode_d3
                 FROM kategori k
                 JOIN sub_kelompok_utama sku ON k.sub_kelompok_utama_id = sku.id
                 JOIN kelompok_utama ku ON k.kelompok_utama_id = ku.id";
 
         $res = mysqli_query($conn, $sql);
+        if (!$res) {
+            throw new Exception("Gagal membaca data kategori: " . mysqli_error($conn));
+        }
         while ($row = mysqli_fetch_assoc($res)) {
-            $key = $row['d1'] . '_' . $row['d2'] . '_' . $row['d3'];
+            $kd1 = trim(preg_replace('/[\s\x{00A0}]+/u', '', (string) $row['kode_d1']));
+            $kd2 = trim(preg_replace('/[\s\x{00A0}]+/u', '', (string) $row['kode_d2']));
+            $kd3 = trim(preg_replace('/[\s\x{00A0}]+/u', '', (string) $row['kode_d3']));
+
+            $key = (int) $row['kelompok_utama_id'] . '_' . $kd2 . '_' . $kd3;
             $map_kategori[$key] = [
-                'kategori_id'           => $row['kategori_id'],
-                'sub_kelompok_utama_id' => $row['sub_kelompok_utama_id'],
-                'kelompok_utama_id'     => $row['kelompok_utama_id']
+                'kategori_id'           => (int) $row['kategori_id'],
+                'sub_kelompok_utama_id' => (int) $row['sub_kelompok_utama_id'],
+                'kelompok_utama_id'     => (int) $row['kelompok_utama_id'],
+                'kode_d1'               => $kd1,
+                'kode_d2'               => $kd2,
+                'kode_d3'               => $kd3,
             ];
         }
 
         // 2. Matikan FK Check & Truncate tabel sub_kategori
         mysqli_query($conn, "SET FOREIGN_KEY_CHECKS = 0;");
         if (!mysqli_query($conn, "TRUNCATE TABLE sub_kategori")) {
+            mysqli_query($conn, "SET FOREIGN_KEY_CHECKS = 1;");
             throw new Exception("Gagal melakukan TRUNCATE sub_kategori: " . mysqli_error($conn));
         }
         mysqli_query($conn, "SET FOREIGN_KEY_CHECKS = 1;");
 
         // 3. Susun Query Multi-Insert
-        $values = [];
+        $values       = [];
         $tanpa_parent = [];
-        $seen_keys = []; // Anti-Duplikasi record yang sama
+        $seen_keys    = [];
 
         foreach ($data as $item) {
-            // Penyesuaian ke indeks numerik array
-            $d1 = trim($item[0]);
-            $d2 = trim($item[1]);
-            $d3 = trim($item[2]);
-            $d4 = trim($item[3]);
-            $ket = mysqli_real_escape_string($conn, trim($item[4]));
+            $raw_d1 = trim(preg_replace('/[\s\x{00A0}]+/u', '', (string) ($item[0] ?? '')));
+            $d2     = trim(preg_replace('/[\s\x{00A0}]+/u', '', (string) ($item[1] ?? '')));
+            $d3     = trim(preg_replace('/[\s\x{00A0}]+/u', '', (string) ($item[2] ?? '')));
+            $d4     = trim(preg_replace('/[\s\x{00A0}]+/u', '', (string) ($item[3] ?? '')));
+            $ket    = mysqli_real_escape_string($conn, trim((string) ($item[4] ?? '')));
 
-            $parent_key = $d1 . '_' . $d2 . '_' . $d3;
+            if ($raw_d1 === '' && $d2 === '' && $d3 === '' && $d4 === '') {
+                continue;
+            }
 
-            // Cek Parent Kategori
+            $id_d1      = (int) preg_replace('/\D/', '', $raw_d1);
+            $parent_key = $id_d1 . '_' . $d2 . '_' . $d3;
+
             if (!isset($map_kategori[$parent_key])) {
                 $tanpa_parent[] = [
-                    'd1' => $d1,
-                    'd2' => $d2,
-                    'd3' => $d3,
-                    'd4' => $d4,
+                    'd1'         => $raw_d1,
+                    'd2'         => $d2,
+                    'd3'         => $d3,
+                    'd4'         => $d4,
                     'keterangan' => $ket,
-                    'alasan' => "Kategori Parent ({$d1}.{$d2}.{$d3}) Tidak Ditemukan"
+                    'alasan'     => "Kategori Parent (ID D1: {$id_d1}, D2: {$d2}, D3: {$d3}) Tidak Ditemukan",
                 ];
                 continue;
             }
 
-            // Mencegah Duplikasi Row
-            $full_code = $d1 . $d2 . $d3 . $d4;
-            if (isset($seen_keys[$full_code])) {
-                continue; // Skip data duplikat
+            $parent                = $map_kategori[$parent_key];
+            $kategori_id           = $parent['kategori_id'];
+            $sub_kelompok_utama_id = $parent['sub_kelompok_utama_id'];
+            $kelompok_utama_id     = $parent['kelompok_utama_id'];
+            $gabungan              = $parent['kode_d1'] . $parent['kode_d2'] . $parent['kode_d3'] . $d4;
+
+            if (isset($seen_keys[$gabungan])) {
+                continue;
             }
-            $seen_keys[$full_code] = true;
+            $seen_keys[$gabungan] = true;
 
-            $kategori_id           = $map_kategori[$parent_key]['kategori_id'];
-            $sub_kelompok_utama_id = $map_kategori[$parent_key]['sub_kelompok_utama_id'];
-            $kelompok_utama_id     = $map_kategori[$parent_key]['kelompok_utama_id'];
+            $d4_esc       = mysqli_real_escape_string($conn, $d4);
+            $gabungan_esc = mysqli_real_escape_string($conn, $gabungan);
 
-            // Opsi 1: Jika kolom 'nama_barang' masih ada di DB, samakan nilainya dengan 'keterangan'
-            $values[] = "($kelompok_utama_id, $sub_kelompok_utama_id, $kategori_id, '$d4', '$full_code', '$ket', null)";
-
-            // Opsi 2: Jika kolom 'nama_barang' sudah dihapus di DB, gunakan baris berikut:
-            // $values[] = "($kelompok_utama_id, $sub_kelompok_utama_id, $kategori_id, '$d4', '$full_code', '$ket')";
+            $values[] = "($kelompok_utama_id, $sub_kelompok_utama_id, $kategori_id, '$d4_esc', '$gabungan_esc', '$ket', null)";
         }
 
         // 4. Eksekusi Multi-Insert
@@ -2662,87 +3167,101 @@ function resetSubKategori($conn, $data)
 function resetTurunanSubKategori($conn, $data)
 {
     try {
-        // 1. Ambil Map dari SUB_KATEGORI dengan key gabungan bertingkat "d1_d2_d3_d4"
-        // Mengambil ID Sub Kategori sekaligus seluruh Parent ID di atasnya
+        // 1. Ambil Map sub_kategori berdasarkan "kelompok_utama_id_kode_d2_kode_d3_kode_d4"
         $map_sub_kategori = [];
-        $sql = "SELECT sk.id AS sub_kategori_id, 
+        $sql = "SELECT sk.id AS sub_kategori_id,
                        sk.kategori_id,
-                       sk.sub_kelompok_utama_id, 
-                       sk.kelompok_utama_id, 
-                       ku.kode AS d1, 
-                       sku.kode AS d2, 
-                       k.kode AS d3,
-                       sk.kode AS d4
+                       sk.sub_kelompok_utama_id,
+                       sk.kelompok_utama_id,
+                       ku.kode AS kode_d1,
+                       sku.kode AS kode_d2,
+                       k.kode AS kode_d3,
+                       sk.kode AS kode_d4
                 FROM sub_kategori sk
                 JOIN kategori k ON sk.kategori_id = k.id
                 JOIN sub_kelompok_utama sku ON sk.sub_kelompok_utama_id = sku.id
                 JOIN kelompok_utama ku ON sk.kelompok_utama_id = ku.id";
 
         $res = mysqli_query($conn, $sql);
+        if (!$res) {
+            throw new Exception("Gagal membaca data sub_kategori: " . mysqli_error($conn));
+        }
         while ($row = mysqli_fetch_assoc($res)) {
-            $key = $row['d1'] . '_' . $row['d2'] . '_' . $row['d3'] . '_' . $row['d4'];
+            $kd1 = trim(preg_replace('/[\s\x{00A0}]+/u', '', (string) $row['kode_d1']));
+            $kd2 = trim(preg_replace('/[\s\x{00A0}]+/u', '', (string) $row['kode_d2']));
+            $kd3 = trim(preg_replace('/[\s\x{00A0}]+/u', '', (string) $row['kode_d3']));
+            $kd4 = trim(preg_replace('/[\s\x{00A0}]+/u', '', (string) $row['kode_d4']));
+
+            $key = (int) $row['kelompok_utama_id'] . '_' . $kd2 . '_' . $kd3 . '_' . $kd4;
             $map_sub_kategori[$key] = [
-                'sub_kategori_id'       => $row['sub_kategori_id'],
-                'kategori_id'           => $row['kategori_id'],
-                'sub_kelompok_utama_id' => $row['sub_kelompok_utama_id'],
-                'kelompok_utama_id'     => $row['kelompok_utama_id']
+                'sub_kategori_id'       => (int) $row['sub_kategori_id'],
+                'kategori_id'           => (int) $row['kategori_id'],
+                'sub_kelompok_utama_id' => (int) $row['sub_kelompok_utama_id'],
+                'kelompok_utama_id'     => (int) $row['kelompok_utama_id'],
+                'kode_d1'               => $kd1,
+                'kode_d2'               => $kd2,
+                'kode_d3'               => $kd3,
+                'kode_d4'               => $kd4,
             ];
         }
 
         // 2. Matikan FK Check & Truncate tabel turunan_sub_kategori
         mysqli_query($conn, "SET FOREIGN_KEY_CHECKS = 0;");
         if (!mysqli_query($conn, "TRUNCATE TABLE turunan_sub_kategori")) {
+            mysqli_query($conn, "SET FOREIGN_KEY_CHECKS = 1;");
             throw new Exception("Gagal melakukan TRUNCATE turunan_sub_kategori: " . mysqli_error($conn));
         }
         mysqli_query($conn, "SET FOREIGN_KEY_CHECKS = 1;");
 
         // 3. Susun Query Multi-Insert
-        $values = [];
+        $values       = [];
         $tanpa_parent = [];
-        $seen_keys = []; // Anti-Duplikasi record yang sama
+        $seen_keys    = [];
 
         foreach ($data as $item) {
-            // Pemetaan indeks array numerik
-            $d1 = trim($item[0]);
-            $d2 = trim($item[1]);
-            $d3 = trim($item[2]);
-            $d4 = trim($item[3]);
-            $d5 = trim($item[4]);
-            $ket = mysqli_real_escape_string($conn, trim($item[5]));
+            $raw_d1 = trim(preg_replace('/[\s\x{00A0}]+/u', '', (string) ($item[0] ?? '')));
+            $d2     = trim(preg_replace('/[\s\x{00A0}]+/u', '', (string) ($item[1] ?? '')));
+            $d3     = trim(preg_replace('/[\s\x{00A0}]+/u', '', (string) ($item[2] ?? '')));
+            $d4     = trim(preg_replace('/[\s\x{00A0}]+/u', '', (string) ($item[3] ?? '')));
+            $d5     = trim(preg_replace('/[\s\x{00A0}]+/u', '', (string) ($item[4] ?? '')));
+            $ket    = mysqli_real_escape_string($conn, trim((string) ($item[5] ?? '')));
 
-            $parent_key = $d1 . '_' . $d2 . '_' . $d3 . '_' . $d4;
+            if ($raw_d1 === '' && $d2 === '' && $d3 === '' && $d4 === '' && $d5 === '') {
+                continue;
+            }
 
-            // Cek Parent Sub Kategori
+            $id_d1      = (int) preg_replace('/\D/', '', $raw_d1);
+            $parent_key = $id_d1 . '_' . $d2 . '_' . $d3 . '_' . $d4;
+
             if (!isset($map_sub_kategori[$parent_key])) {
                 $tanpa_parent[] = [
-                    'd1' => $d1,
-                    'd2' => $d2,
-                    'd3' => $d3,
-                    'd4' => $d4,
-                    'd5' => $d5,
+                    'd1'         => $raw_d1,
+                    'd2'         => $d2,
+                    'd3'         => $d3,
+                    'd4'         => $d4,
+                    'd5'         => $d5,
                     'keterangan' => $ket,
-                    'alasan' => "Sub Kategori Parent ({$d1}.{$d2}.{$d3}.{$d4}) Tidak Ditemukan"
+                    'alasan'     => "Sub Kategori Parent (ID D1: {$id_d1}, D2: {$d2}, D3: {$d3}, D4: {$d4}) Tidak Ditemukan",
                 ];
                 continue;
             }
 
-            // Mencegah Duplikasi Row (D1 s/d D5)
-            $full_code = $d1 . $d2 . $d3 . $d4 . $d5;
-            if (isset($seen_keys[$full_code])) {
-                continue; // Skip data duplikat
+            $parent                = $map_sub_kategori[$parent_key];
+            $sub_kategori_id       = $parent['sub_kategori_id'];
+            $kategori_id           = $parent['kategori_id'];
+            $sub_kelompok_utama_id = $parent['sub_kelompok_utama_id'];
+            $kelompok_utama_id     = $parent['kelompok_utama_id'];
+            $gabungan              = $parent['kode_d1'] . $parent['kode_d2'] . $parent['kode_d3'] . $parent['kode_d4'] . $d5;
+
+            if (isset($seen_keys[$gabungan])) {
+                continue;
             }
-            $seen_keys[$full_code] = true;
+            $seen_keys[$gabungan] = true;
 
-            $sub_kategori_id       = $map_sub_kategori[$parent_key]['sub_kategori_id'];
-            $kategori_id           = $map_sub_kategori[$parent_key]['kategori_id'];
-            $sub_kelompok_utama_id = $map_sub_kategori[$parent_key]['sub_kelompok_utama_id'];
-            $kelompok_utama_id     = $map_sub_kategori[$parent_key]['kelompok_utama_id'];
+            $d5_esc       = mysqli_real_escape_string($conn, $d5);
+            $gabungan_esc = mysqli_real_escape_string($conn, $gabungan);
 
-            // Opsi 1: Jika kolom 'nama_barang' masih ada di DB, samakan nilainya dengan 'keterangan'
-            $values[] = "($kelompok_utama_id, $sub_kelompok_utama_id, $kategori_id, $sub_kategori_id, '$d5', '$full_code', '$ket', null)";
-
-            // Opsi 2: Jika kolom 'nama_barang' sudah tidak ada di DB, gunakan baris berikut:
-            // $values[] = "($kelompok_utama_id, $sub_kelompok_utama_id, $kategori_id, $sub_kategori_id, '$d5', '$full_code', '$ket')";
+            $values[] = "($kelompok_utama_id, $sub_kelompok_utama_id, $kategori_id, $sub_kategori_id, '$d5_esc', '$gabungan_esc', '$ket', null)";
         }
 
         // 4. Eksekusi Multi-Insert
@@ -2780,63 +3299,6 @@ function resetTurunanSubKategori($conn, $data)
     }
 }
 
-function resetAturanDigit($conn, $data)
-{
-    try {
-        // 1. Matikan Foreign Key Check & Lakukan TRUNCATE
-        mysqli_query($conn, "SET FOREIGN_KEY_CHECKS = 0;");
-
-        $truncateQuery = "TRUNCATE TABLE aturan_digit";
-        if (!mysqli_query($conn, $truncateQuery)) {
-            throw new Exception("Gagal melakukan TRUNCATE: " . mysqli_error($conn));
-        }
-
-        // Aktifkan kembali Foreign Key Check
-        mysqli_query($conn, "SET FOREIGN_KEY_CHECKS = 1;");
-
-        // 2. Susun Single Multi-Insert Query
-        $values = [];
-        foreach ($data as $row) {
-            $kode = mysqli_real_escape_string($conn, $row[0] ?? '');
-
-            // Pemetaan param_d6 sampai param_d15 (otomatis terisi NULL jika index tidak tersedia)
-            $param_d6  = isset($row[1])  ? "'" . mysqli_real_escape_string($conn, $row[1])  . "'" : "NULL";
-            $param_d7  = isset($row[2])  ? "'" . mysqli_real_escape_string($conn, $row[2])  . "'" : "NULL";
-            $param_d8  = isset($row[3])  ? "'" . mysqli_real_escape_string($conn, $row[3])  . "'" : "NULL";
-            $param_d9  = isset($row[4])  ? "'" . mysqli_real_escape_string($conn, $row[4])  . "'" : "NULL";
-            $param_d10 = isset($row[5])  ? "'" . mysqli_real_escape_string($conn, $row[5])  . "'" : "NULL";
-            $param_d11 = isset($row[6])  ? "'" . mysqli_real_escape_string($conn, $row[6])  . "'" : "NULL";
-            $param_d12 = isset($row[7])  ? "'" . mysqli_real_escape_string($conn, $row[7])  . "'" : "NULL";
-            $param_d13 = isset($row[8])  ? "'" . mysqli_real_escape_string($conn, $row[8])  . "'" : "NULL";
-            $param_d14 = isset($row[9])  ? "'" . mysqli_real_escape_string($conn, $row[9])  . "'" : "NULL";
-            $param_d15 = isset($row[10]) ? "'" . mysqli_real_escape_string($conn, $row[10]) . "'" : "NULL";
-
-            $values[] = "('$kode', $param_d6, $param_d7, $param_d8, $param_d9, $param_d10, $param_d11, $param_d12, $param_d13, $param_d14, $param_d15)";
-        }
-
-        if (!empty($values)) {
-            $insertQuery = "INSERT INTO aturan_digit (
-                kode_kategori, 
-                param_d6, param_d7, param_d8, param_d9, param_d10, 
-                param_d11, param_d12, param_d13, param_d14, param_d15
-            ) VALUES " . implode(', ', $values);
-
-            if (mysqli_query($conn, $insertQuery)) {
-                echo "<b>Berhasil!</b> Tabel <code>aturan_digit</code> telah dikosongkan dan diisi ulang dengan " . count($values) . " data baru.";
-                return true;
-            } else {
-                throw new Exception("Gagal insert data: " . mysqli_error($conn));
-            }
-        }
-
-        return false;
-    } catch (Exception $e) {
-        // Memastikan FK Check selalu diaktifkan kembali jika terjadi error
-        mysqli_query($conn, "SET FOREIGN_KEY_CHECKS = 1;");
-        echo "<b>Error:</b> " . $e->getMessage();
-        return false;
-    }
-}
 
 // Panggil function
 resetKelompokUtama($conn, $kelompok_utama);
@@ -2844,7 +3306,5 @@ resetSubKelompokUtama($conn, $sub_kelompok_utama);
 resetKategori($conn, $kategori);
 resetSubKategori($conn, $sub_kategori);
 resetTurunanSubKategori($conn, $turunan_sub_kategori);
-prosesAturanDigit($aturan_digit);
-resetAturanDigit($conn, $aturan_digit);
-
-*/
+$aturan_digit_new = prosesAturanDigit($aturan_digit, $conn);
+resetAturanDigit($conn, $aturan_digit_new);
